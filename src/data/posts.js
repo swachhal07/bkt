@@ -282,15 +282,28 @@ export const posts = [
 
 export const topics = ['All', 'Guides', 'Agriculture', 'Innovation', 'Maintenance', 'Industry']
 
-export const getPost = (slug) => posts.find((p) => p.slug === slug)
+/* Lookups take the list to search — the live one from usePosts() — and
+   default to the bundled list. */
+export const getPost = (slug, list = posts) => list.find((p) => p.slug === slug)
 
 /* Neighbours for the article footer. Wraps, so the last story leads back to the
    first rather than dead-ending. */
-export const getNeighbours = (slug) => {
-  const i = posts.findIndex((p) => p.slug === slug)
-  if (i === -1) return { prev: null, next: null }
+export const getNeighbours = (slug, list = posts) => {
+  const i = list.findIndex((p) => p.slug === slug)
+  if (i === -1 || list.length < 2) return { prev: null, next: null }
   return {
-    prev: posts[(i - 1 + posts.length) % posts.length],
-    next: posts[(i + 1) % posts.length],
+    prev: list[(i - 1 + list.length) % list.length],
+    next: list[(i + 1) % list.length],
   }
 }
+
+const dateFmt = new Intl.DateTimeFormat('en-GB', { day: 'numeric', month: 'long', year: 'numeric' })
+
+/* An article from the API in the shape the pages read: the formatted date,
+   and its Cloudinary image or the bundled one for the same slug. */
+export const fromApiPost = (p) => ({
+  ...p,
+  date: p.publishedAt ? dateFmt.format(new Date(p.publishedAt)) : '',
+  img: p.image?.url || posts.find((b) => b.slug === p.slug)?.img || undefined,
+  body: p.body || [],
+})

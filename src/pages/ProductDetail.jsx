@@ -1,6 +1,8 @@
 import { useMemo, useState } from 'react'
 import { Link, useParams, useSearchParams } from 'react-router-dom'
 import { productBySlug, relatedTo, sketchfabSrc, rangeGroups } from '../data/products'
+import { useProducts } from '../lib/content'
+import BktLoader from '../components/BktLoader'
 import { hasSizeQuery, sizeMatches, enquiryHref } from '../data/sizeMatch'
 import { Kicker, WipeLink, ProductCard, useReveal } from '../components/productUi'
 import NotFound from './NotFound'
@@ -312,12 +314,22 @@ export default function ProductDetail() {
   const { slug } = useParams()
   const [params] = useSearchParams()
   const askedSize = params.get('size')?.trim() ?? '' // from the finder
-  const p = productBySlug(slug)
-  useReveal(slug)
+  const { products, ready } = useProducts()
+  const p = productBySlug(slug, products)
+  useReveal(`${slug}:${ready}`)
 
+  /* A tyre added in admin isn't in the bundled list, so wait for the live
+     list before deciding the slug doesn't exist. */
+  if (!p && !ready) {
+    return (
+      <div className="min-h-[70vh]">
+        <BktLoader show label="Loading tyre" />
+      </div>
+    )
+  }
   if (!p) return <NotFound />
 
-  const siblings = relatedTo(p)
+  const siblings = relatedTo(p, 4, products)
 
   return (
     <div key={p.slug}>

@@ -1,7 +1,8 @@
 import { useEffect } from 'react'
 import { Link } from 'react-router-dom'
 import TreadKicker from '../components/TreadKicker'
-import { ISSUE, posts } from '../data/posts'
+import { ISSUE } from '../data/posts'
+import { usePosts } from '../lib/content'
 
 /* Hallmark · genre: editorial · macrostructure: Photo-led magazine grid
  * scope: Blog.jsx (index) · tone: printed journal, photography first
@@ -45,10 +46,10 @@ const WipeLink = ({ to, children }) => (
 
 /* Ruled along the foot of the masthead: label above value, divided by
    hairlines. The About page's facts rail, carrying this page's facts. */
-const journalFacts = [
+const journalFacts = (count) => [
   { label: 'Issue', value: `No. ${ISSUE.no}` },
   { label: 'Season', value: ISSUE.season },
-  { label: 'Stories', value: `${posts.length} filed` },
+  { label: 'Stories', value: `${count} filed` },
   { label: 'Written', value: 'In-house, at the desk' },
 ]
 
@@ -137,6 +138,7 @@ export default function Blog() {
   /* Newest first, straight from the data — posts.js does not sort. The topic
      filter that used to sit in a band under the masthead is gone, so every
      story is always listed and there is no filtered/empty state to handle. */
+  const { posts, ready } = usePosts()
   const [lead, ...rest] = posts
 
   /* Reveal-on-scroll. Content must never stay hidden — if IntersectionObserver
@@ -175,7 +177,7 @@ export default function Blog() {
       io.disconnect()
       clearTimeout(failsafe)
     }
-  }, [])
+  }, [ready]) // re-arm when the live posts replace the bundled ones
 
   return (
     <>
@@ -231,7 +233,7 @@ export default function Blog() {
           style={{ animationDelay: '620ms' }}
         >
           <dl className="mx-auto grid max-w-[100rem] grid-cols-2 divide-ink/10 px-4 sm:px-6 lg:grid-cols-4 lg:divide-x lg:px-10">
-            {journalFacts.map((f) => (
+            {journalFacts(posts.length).map((f) => (
               <div key={f.label} className="py-5 text-center lg:px-8 lg:py-6">
                 <dt className="font-mono text-[10px] uppercase tracking-[0.28em] text-ash">
                   {f.label}

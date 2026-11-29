@@ -1,6 +1,7 @@
 import { useEffect, useMemo, useRef, useState } from 'react'
 import { useSearchParams } from 'react-router-dom'
-import { products, sectors, productBySlug, rangeGroups } from '../data/products'
+import { sectors, productBySlug, rangeGroups } from '../data/products'
+import { useProducts } from '../lib/content'
 import { hasSizeQuery, matchingSizes, enquiryHref } from '../data/sizeMatch'
 import MachinePicker from '../components/MachinePicker'
 import { Kicker, WipeLink, ProductCard, useReveal } from '../components/productUi'
@@ -35,7 +36,8 @@ const popularSizes = [
   { size: '12.5/80-18', sector: 'otr' },
 ]
 
-/* Hero lineup: back-left, back-right, front-centre. */
+/* Hero lineup: back-left, back-right, front-centre. Always the bundled
+   renders — it is the page's artwork, not a list of what is in stock. */
 const lineup = [
   { p: productBySlug('earthmax-sr-45-m'), cls: 'left-0 bottom-[11%] h-[64%] -rotate-[5deg]', delay: 260 },
   { p: productBySlug('xl-grip-l3'), cls: 'right-0 bottom-[11%] h-[60%] rotate-[6deg]', delay: 360 },
@@ -44,6 +46,7 @@ const lineup = [
 
 export default function Products() {
   const [params, setParams] = useSearchParams()
+  const { products, ready } = useProducts()
   const active = sectors.some((s) => s.id === params.get('sector')) ? params.get('sector') : 'all'
   const activeSector = sectors.find((s) => s.id === active)
 
@@ -90,7 +93,7 @@ export default function Products() {
     () => products
       .map((p) => ({ p, m: matchingSizes(p, size) }))
       .filter(({ m }) => !sizing || m.length > 0),
-    [size, sizing],
+    [products, size, sizing],
   )
   /* Picker contents: each sector's machines, and how many tyres each choice
      would show for the size typed so far. */
@@ -114,7 +117,7 @@ export default function Products() {
     (active === 'all' || p.sectors.includes(active)) && (!machine || p.groups.includes(machine)),
   )
 
-  useReveal('products')
+  useReveal(`products:${ready}`) // re-arm when the live list replaces the bundled one
 
   const [count, setCount] = useState(FIRST)
   const sentinel = useRef(null)

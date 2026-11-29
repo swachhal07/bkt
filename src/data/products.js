@@ -183,36 +183,65 @@ const rangeRaw = ranges.flatMap(({ sector, data }) =>
     .map(({ img: _img, sizesFiltered: _f, ...p }) => ({ ...p, sector })),
 )
 
+/* The fields every page reads that are worked out rather than stored. Used
+   for both the bundled list below and tyres coming from the API. */
+export const finishProduct = (p) => {
+  const text = p.text || ''
+  const sizes = p.sizes || []
+  return {
+    ...p,
+    sectors: p.sectors?.length ? p.sectors : [p.sector],
+    groups: p.groups || [],
+    stock: p.stock || [],
+    machines: p.machines || [],
+    applications: p.applications || [],
+    features: p.features || [],
+    summary: text.split(/(?<=\.)\s/)[0],
+    sizes,
+    /* distinct nominal sizes, for the "N sizes" count on cards */
+    sizeCount: new Set(sizes.map((s) => s.size)).size,
+    sectorName: sectors.find((s) => s.id === p.sector)?.name ?? p.sector,
+  }
+}
+
+/* A tyre from the API: its Cloudinary image if it has one, otherwise the
+   render bundled with the site for the same slug. A video with no id is
+   treated as none. */
+export const fromApiProduct = (p) =>
+  finishProduct({
+    ...p,
+    image: p.image?.url || imageFor(p.slug) || undefined,
+    thumb: p.thumb?.url || p.image?.url || thumbFor(p.slug) || undefined,
+    video: p.video?.id ? p.video : undefined,
+  })
+
 export const products = [...raw, ...rangeRaw].map((p) => {
   const pdf = pdfBySlug[p.slug]
   /* a tyre in a PDF also appears under that PDF's sector, whatever its home */
   const inSectors = pdf && p.sector !== pdf.pdfSector ? [p.sector, pdf.pdfSector] : [p.sector]
-  const sizes = p.sizes.map((s) => {
-    const [size, version, load, rim, od] = s.split('|')
-    return { size, version, load, rim, od }
-  })
-  return {
+  return finishProduct({
     ...p,
     image: imageFor(p.slug),
     thumb: thumbFor(p.slug),
-    summary: p.text.split(/(?<=\.)\s/)[0],
-    sizes,
-    /* distinct nominal sizes, for the "N sizes" count on cards */
-    sizeCount: new Set(sizes.map((s) => s.size)).size,
-    sectorName: sectors.find((s) => s.id === p.sector).name,
+    sizes: p.sizes.map((s) => {
+      const [size, version, load, rim, od] = s.split('|')
+      return { size, version, load, rim, od }
+    }),
     sectors: inSectors,
     groups: pdf ? pdf.groups : [],
     stock: pdf ? pdf.stock : [],
-  }
+  })
 })
 
-export const productBySlug = (slug) => products.find((p) => p.slug === slug)
-export const productsIn = (sector) => products.filter((p) => p.sectors.includes(sector))
+/* Lookups take the list to search — the live one from useProducts() —
+   and default to the bundled list. */
+export const productBySlug = (slug, list = products) => list.find((p) => p.slug === slug)
+export const productsIn = (sector, list = products) => list.filter((p) => p.sectors.includes(sector))
 
 /* Up to `n` other tyres for the same job: same machine group first, then the
    rest of the sector. */
-export const relatedTo = (p, n = 4) => {
-  const pool = products.filter((x) => x.slug !== p.slug && x.sectors.some((s) => p.sectors.includes(s)))
+export const relatedTo = (p, n = 4, list = products) => {
+  const pool = list.filter((x) => x.slug !== p.slug && x.sectors.some((s) => p.sectors.includes(s)))
   const same = pool.filter((x) => x.groups.some((g) => p.groups.includes(g)))
   return [...same, ...pool.filter((x) => !same.includes(x))].slice(0, n)
 }

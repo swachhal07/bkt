@@ -1,4 +1,4 @@
-import { useEffect, useRef } from 'react'
+import { Suspense, lazy, useEffect, useRef } from 'react'
 import { Routes, Route, useLocation, useNavigationType } from 'react-router-dom'
 import Navbar from './components/Navbar'
 import Footer from './components/Footer'
@@ -15,6 +15,8 @@ import HeroLab from './pages/HeroLab'
 import GroupLab from './pages/GroupLab'
 import NotFound from './pages/NotFound'
 import { PrivacyPolicy, Terms } from './pages/Legal'
+
+const AdminApp = lazy(() => import('./admin/AdminApp'))
 
 /* A route change is a new page, so it starts at the top. React Router keeps
    the window's scroll position by default, which meant following a link from
@@ -53,6 +55,18 @@ function ScrollToTop() {
 export default function App() {
   const { pathname } = useLocation()
   const isHome = pathname === '/'
+
+  /* The admin panel is its own app: no site navbar or footer, and loaded
+     only when someone opens /admin. */
+  if (pathname === '/admin' || pathname.startsWith('/admin/')) {
+    return (
+      <Suspense fallback={<div className="min-h-screen bg-fog" />}>
+        <Routes>
+          <Route path="/admin/*" element={<AdminApp />} />
+        </Routes>
+      </Suspense>
+    )
+  }
 
   return (
     <div className="flex min-h-screen flex-col bg-white text-ink">

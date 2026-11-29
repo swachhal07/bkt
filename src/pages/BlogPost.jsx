@@ -1,6 +1,7 @@
 import { useEffect } from 'react'
 import { Link, useParams } from 'react-router-dom'
 import { getNeighbours, getPost } from '../data/posts'
+import { usePosts } from '../lib/content'
 import NotFound from './NotFound'
 
 /* Hallmark · genre: editorial · macrostructure: Article
@@ -99,8 +100,10 @@ const NextStory = ({ post, kicker }) => (
 
 export default function BlogPost() {
   const { slug } = useParams()
-  const post = getPost(slug)
-  const { prev, next } = getNeighbours(slug)
+  const { posts, ready } = usePosts()
+  const post = getPost(slug, posts)
+  const { prev, next } = getNeighbours(slug, posts)
+  const hasPost = Boolean(post)
 
   /* A fresh article starts at the top, not wherever the index was scrolled to,
      and the reveal observer is re-armed for the new DOM. Keyed on `slug` so
@@ -141,9 +144,11 @@ export default function BlogPost() {
       io.disconnect()
       clearTimeout(failsafe)
     }
-  }, [slug])
+  }, [slug, hasPost]) // re-arm once a post that arrives from the API renders
 
   /* An unknown slug is a genuine 404, not an empty article shell. */
+  /* An article added in admin isn't bundled — wait for the live list. */
+  if (!post && !ready) return <div className="min-h-[70vh]" aria-busy="true" />
   if (!post) return <NotFound />
 
   const firstParaIndex = post.body.findIndex((b) => b.type === 'p')

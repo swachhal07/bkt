@@ -1,6 +1,7 @@
 import { useEffect, useRef, useState } from 'react'
 import { Link } from 'react-router-dom'
 import TreadKicker from '../components/TreadKicker'
+import { api, apiEnabled } from '../lib/api'
 import sectorOtr from '../assets/sector-otr.webp'
 import sectorAgri from '../assets/sector-agriculture.webp'
 
@@ -236,6 +237,12 @@ export default function Dealer() {
   const [form, setForm] = useState(blankForm)
   const [errors, setErrors] = useState({})
   const [submitted, setSubmitted] = useState(false)
+  const [sending, setSending] = useState(false)
+  const [sendError, setSendError] = useState('')
+  const [sentBy, setSentBy] = useState('online')
+  /* Hidden field real visitors never see or fill; bots that do are dropped
+     by the API. */
+  const [honeypot, setHoneypot] = useState('')
   const successRef = useRef(null)
 
   useEffect(() => {
@@ -293,19 +300,45 @@ export default function Dealer() {
     return next
   }
 
-  const handleSubmit = (e) => {
+  /* With the API connected the application is saved for review in /admin.
+     Without it (or if sending fails), the visitor's email app opens with
+     the application written out, as before. */
+  const handleSubmit = async (e) => {
     e.preventDefault()
+    if (sending) return
     const next = validate()
     setErrors(next)
     if (Object.keys(next).length > 0) {
       document.getElementById(`field-${Object.keys(next)[0]}`)?.focus()
       return
     }
+    setSendError('')
+    if (apiEnabled) {
+      setSending(true)
+      try {
+        await api('/api/dealer-applications', {
+          method: 'POST',
+          body: { ...Object.fromEntries(REQUIRED.map((k) => [k, form[k].trim()])), website: honeypot },
+        })
+        setSentBy('online')
+        setSubmitted(true)
+        setTimeout(() => successRef.current?.focus(), 0)
+      } catch (err) {
+        if (err.fields && Object.keys(err.fields).length) {
+          setErrors(Object.fromEntries(Object.keys(err.fields).map((k) => [k, fields.find((f) => f.k === k)?.msg || err.fields[k]])))
+        }
+        setSendError(err.message)
+      } finally {
+        setSending(false)
+      }
+      return
+    }
     const subject = `Dealer application — ${form.name.trim()}, ${form.location} Province`
     const body = fields.map((f) => `${f.label.replace(/\?$/, '')}: ${form[f.k].trim()}`).join('\n')
     window.location.href = `mailto:${EMAIL}?subject=${encodeURIComponent(subject)}&body=${encodeURIComponent(body)}`
+    setSentBy('email')
     setSubmitted(true)
-    requestAnimationFrame(() => successRef.current?.focus())
+    setTimeout(() => successRef.current?.focus(), 0)
   }
 
   const filled = REQUIRED.filter((k) => form[k].trim()).length
@@ -469,14 +502,25 @@ export default function Dealer() {
                       Dealer application
                     </span>
                   </div>
-                  <p className="mt-8 max-w-md font-sans text-base leading-relaxed text-ash">
-                    Your email app should have opened with the application ready to
-                    send. If nothing happened, write to{' '}
-                    <a href={`mailto:${EMAIL}`} className="font-semibold text-brand underline decoration-brand/30 underline-offset-4 hover:decoration-brand">
-                      {EMAIL}
-                    </a>{' '}
-                    or call {PHONES[0].display}.
-                  </p>
+                  {sentBy === 'online' ? (
+                    <p className="mt-8 max-w-md font-sans text-base leading-relaxed text-ash">
+                      Thank you — your application is with our team. We&rsquo;ll call
+                      you on the number you gave us. Anything urgent, call{' '}
+                      <a href={`tel:${PHONES[0].href}`} className="font-semibold text-brand underline decoration-brand/30 underline-offset-4 hover:decoration-brand">
+                        {PHONES[0].display}
+                      </a>
+                      .
+                    </p>
+                  ) : (
+                    <p className="mt-8 max-w-md font-sans text-base leading-relaxed text-ash">
+                      Your email app should have opened with the application ready to
+                      send. If nothing happened, write to{' '}
+                      <a href={`mailto:${EMAIL}`} className="font-semibold text-brand underline decoration-brand/30 underline-offset-4 hover:decoration-brand">
+                        {EMAIL}
+                      </a>{' '}
+                      or call {PHONES[0].display}.
+                    </p>
+                  )}
                   <button
                     type="button"
                     onClick={() => {
@@ -537,13 +581,35 @@ export default function Dealer() {
                     ))}
                   </div>
 
+                  {/* Honeypot — off-screen and skipped by keyboard and screen
+                      readers; only bots fill it in. */}
+                  <div aria-hidden="true" className="absolute -left-[9999px] h-px w-px overflow-hidden">
+                    <label>
+                      Website
+                      <input type="text" tabIndex={-1} autoComplete="off" value={honeypot} onChange={(e) => setHoneypot(e.target.value)} />
+                    </label>
+                  </div>
+
+                  {sendError && (
+                    <p role="alert" className="mt-6 rounded-xl border border-rust/30 bg-rust/5 px-4 py-3 font-sans text-sm text-rust">
+                      {sendError}{' '}
+                      You can also call{' '}
+                      <a href={`tel:${PHONES[0].href}`} className="font-semibold underline underline-offset-4">
+                        {PHONES[0].display}
+                      </a>
+                      .
+                    </p>
+                  )}
+
                   <button
                     type="submit"
-                    className="group relative mt-10 flex w-full items-center justify-between overflow-hidden rounded-xl bg-ink px-6 py-5 focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-brand sm:px-8"
+                    disabled={sending}
+                    aria-busy={sending}
+                    className="group relative mt-10 flex w-full items-center justify-between overflow-hidden rounded-xl bg-ink px-6 py-5 focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-brand disabled:cursor-wait disabled:opacity-80 sm:px-8"
                   >
                     <span aria-hidden="true" className="absolute inset-0 origin-left scale-x-0 bg-brand transition-transform duration-500 ease-out group-hover:scale-x-100" />
                     <span className="font-display relative text-2xl font-bold uppercase tracking-wide text-white sm:text-3xl">
-                      Send application
+                      {sending ? 'Sending…' : 'Send application'}
                     </span>
                     <span className="relative flex items-center gap-4">
                       <span className="hidden font-sans text-sm text-white/55 sm:block">
@@ -556,7 +622,10 @@ export default function Dealer() {
                   </button>
 
                   <p className="mt-4 font-sans text-sm leading-relaxed text-ash">
-                    Opens your email app with everything filled in. Looking for tyres
+                    {apiEnabled
+                      ? 'Goes straight to our dealer team — your details go nowhere else.'
+                      : 'Opens your email app with everything filled in.'}{' '}
+                    Looking for tyres
                     for your own machines instead?{' '}
                     <Link to="/contact" className="font-semibold text-brand underline decoration-brand/30 underline-offset-4 hover:decoration-brand">
                       Use the contact form

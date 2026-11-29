@@ -6,7 +6,6 @@ import agriSector from '../assets/sector-agriculture.webp' // BKT key visual: tr
 import otrSector from '../assets/sector-otr.webp' // BKT key visual: haul truck + loader in a quarry
 
 /* BKT brand photography (client-supplied). */
-import tyreLineup from '../assets/bkt-banner.webp' // product lineup on the road
 import tractorField from '../assets/tractor-field.webp' // John Deere on BKT flotation tyres
 import tyreDetail from '../assets/tyre-detail.webp' // macro tyre sidewall detail
 /* "BKT Monster Truck Tire" by TaurusEmerald, CC BY-SA 4.0, via Wikimedia
@@ -180,20 +179,6 @@ const fakeChecks = [
 
 
 const pad = (n) => String(n + 1).padStart(2, '0')
-
-/* Become a dealer. Kept to what the distributor already offers elsewhere on
-   the site (genuine stock, warranty, technical help, nationwide dispatch) —
-   no margins or terms, which are the client's to state. */
-const dealerPerks = [
-  'Genuine stock with the full manufacturer warranty',
-  'Agriculture and OTR ranges, dispatched nationwide',
-  'Fitment and technical support from our team',
-]
-const dealerSteps = [
-  { title: 'Tell us about your business' },
-  { title: 'We call to talk it through' },
-  { title: 'Agree terms, take first stock' },
-]
 
 /* Section marker: the site-wide tread ticks (TreadKicker). Here `tone =
    'light'` means a light label for the dark sections. */
@@ -944,78 +929,6 @@ export default function Home() {
                 </div>
               </div>
             ))}
-          </div>
-        </div>
-      </section>
-
-      {/* ── Become a dealer ───────────────────────────────────────
-          A carbon panel on white: the pitch and the button on the left, the
-          range banner on the right with the three steps on a skewed brand
-          slab over its foot. The button opens the
-          Become a dealer page. */}
-      <section id="dealer" className="relative scroll-mt-24 bg-white pt-20 sm:pt-28">
-        <div className="mx-auto max-w-7xl px-4 sm:px-6 lg:px-8">
-          <div className="reveal relative grid overflow-hidden rounded-[1.6rem] bg-carbon text-white lg:grid-cols-[1fr_1.1fr]">
-            <div className="relative z-10 px-6 py-12 text-center sm:px-12 sm:py-16 lg:py-20 lg:text-left">
-              <Kicker tone="light" className="lg:justify-start">Become a dealer</Kicker>
-              <h2 className="font-wide mt-6 text-balance text-[clamp(2.5rem,5vw,4.25rem)] font-bold uppercase leading-[0.95] tracking-tight">
-                Sell genuine BKT
-                <br />
-                <span className="text-brand">in your district</span>
-              </h2>
-              <p className="mx-auto mt-6 max-w-md font-sans text-base leading-relaxed text-white/70 sm:text-lg lg:mx-0">
-                Run a tyre shop, workshop or farm-machinery outlet? Stock the
-                genuine range straight from the authorized distributor, with our
-                team behind every sale.
-              </p>
-
-              <ul className="mx-auto mt-8 grid max-w-md gap-3 text-left lg:mx-0">
-                {dealerPerks.map((perk) => (
-                  <li key={perk} className="flex items-baseline gap-3 font-sans text-[15px] text-white/85">
-                    <span aria-hidden="true" className="h-2 w-2 shrink-0 -skew-x-[20deg] bg-brand-glow" />
-                    {perk}
-                  </li>
-                ))}
-              </ul>
-
-              <Link
-                to="/become-a-dealer"
-                className="group relative mt-10 inline-flex items-center gap-3 overflow-hidden rounded-full border border-white/15 bg-white/5 px-7 py-4 font-sans text-sm font-bold uppercase tracking-[0.16em] text-white focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-brand-glow"
-              >
-                <span aria-hidden="true" className="absolute inset-0 origin-left scale-x-0 bg-brand transition-transform duration-500 ease-out group-hover:scale-x-100" />
-                <span className="relative">Apply to become a dealer</span>
-                <svg className="relative h-4 w-4 transition-transform duration-500 ease-out group-hover:translate-x-1.5" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.5" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
-                  <path d="M5 12h14M13 6l6 6-6 6" />
-                </svg>
-              </Link>
-            </div>
-
-            <div className="relative min-h-[26rem] lg:min-h-0">
-              <img
-                src={tyreLineup}
-                alt="The BKT agricultural tyre range lined up on a country road"
-                loading="lazy"
-                decoding="async"
-                className="absolute inset-0 h-full w-full object-cover object-center"
-              />
-              <div aria-hidden="true" className="absolute inset-0 bg-gradient-to-t from-carbon via-carbon/30 to-transparent lg:bg-gradient-to-r lg:from-carbon lg:via-carbon/10" />
-
-              <ol className="absolute inset-x-4 bottom-4 grid gap-2 sm:inset-x-8 sm:bottom-8 sm:grid-cols-3">
-                {dealerSteps.map((s, i) => (
-                  <li
-                    key={s.title}
-                    className="-skew-x-[9deg] rounded-[1rem_0.3rem_1rem_0.3rem] bg-brand px-5 py-4"
-                  >
-                    <div className="skew-x-[9deg]">
-                      <span className="font-display text-2xl font-black italic leading-none text-brand-glow tabular-nums">
-                        {pad(i)}
-                      </span>
-                      <span className="mt-1.5 block font-sans text-sm font-bold leading-snug">{s.title}</span>
-                    </div>
-                  </li>
-                ))}
-              </ol>
-            </div>
           </div>
         </div>
       </section>

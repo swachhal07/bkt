@@ -1,18 +1,7 @@
 import { useEffect } from 'react'
 import { Link } from 'react-router-dom'
 import TreadKicker from '../components/TreadKicker'
-import motiLalDugarImg from '../assets/af0b8ecf-4ddc-41f9-9dd1-ba5c0df1b212.webp'
-import vivekDugarImg from '../assets/ae68fbad-4028-45aa-81d5-44d526f4f5af.webp'
-import shubhamDugarImg from '../assets/af5ea000-e8c5-4f03-ac64-9fd3a8bb8009.webp'
-import namanDugarImg from '../assets/eb7eb529-8d15-4359-8ac0-df51b7393d00.webp'
-/* Management portraits: cropped to the card's 4:5 from the supplied photos
-   (frames, scan borders and a scanner watermark trimmed off). */
-import nabinImg from '../assets/team/nabin-parajuli.webp'
-import bibekImg from '../assets/team/bibek-gupta.webp'
-import keshabrajImg from '../assets/team/keshabraj-pudasaini.webp'
-import sunnyImg from '../assets/team/sunny-passawn.webp'
-import munnaImg from '../assets/team/munna-miya-dhuniya.webp'
-
+import { useTeam } from '../lib/content'
 /* ────────────────────────────────────────────────────────────────────
    LEADERSHIP — Board of Directors and Management Team.
 
@@ -21,41 +10,6 @@ import munnaImg from '../assets/team/munna-miya-dhuniya.webp'
      2  BOARD        carbon — four portrait cards
      3  MANAGEMENT   white — business head centred on top, four cards below
    ──────────────────────────────────────────────────────────────────── */
-
-const board = [
-  {
-    name: 'Moti Lal Dugar',
-    role: 'Chairman',
-    photo: motiLalDugarImg,
-    bio: 'Leads the board and sets the long-term vision of the MV Dugar Group, stewarding a multi-generational legacy across Nepal.',
-  },
-  {
-    name: 'Vivek Dugar',
-    role: 'Vice Chairman',
-    photo: vivekDugarImg,
-    bio: 'Drives the group’s strategic direction, automotive partnerships, and national distribution across Nepal.',
-  },
-  {
-    name: 'Shubham Dugar',
-    role: 'Director',
-    photo: shubhamDugarImg,
-    bio: 'Oversees portfolio expansion, strategic operations, and brand partnerships connecting global leaders with local markets.',
-  },
-  {
-    name: 'Naman Dugar',
-    role: 'Director',
-    photo: namanDugarImg,
-    bio: 'Guides commercial growth, operational excellence, and distribution networks across the group’s ventures.',
-  },
-]
-
-const management = [
-  { name: 'Nabin Parajuli', role: 'Business Head', photo: nabinImg },
-  { name: 'Bibek Gupta', role: 'Sales Head — OTR Division', photo: bibekImg },
-  { name: 'Keshabraj Pudasaini', role: 'Sales Head — Agri Division', photo: keshabrajImg },
-  { name: 'Sunny Passawn', role: 'Finance Head', photo: sunnyImg },
-  { name: 'Munna Miya Dhuniya', role: 'Service Manager', photo: munnaImg },
-]
 
 const Arrow = (p) => (
   <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true" {...p}>
@@ -92,9 +46,9 @@ const WipeLink = ({ to, href, children }) => {
 }
 
 /* Ruled along the foot of the hero, as on About and Blog. */
-const facts = [
-  { label: 'Board', value: '4 Directors' },
-  { label: 'Management', value: `${management.length} Leaders` },
+const facts = (board, management) => [
+  { label: 'Board', value: `${board.length} ${board.length === 1 ? 'Director' : 'Directors'}` },
+  { label: 'Management', value: `${management.length} ${management.length === 1 ? 'Leader' : 'Leaders'}` },
   { label: 'Group', value: 'MV Dugar Group' },
   { label: 'Based', value: 'Kathmandu, Nepal' },
 ]
@@ -201,6 +155,10 @@ function TeamSection({ id, kicker, title, lede, people, tone, leadFirst = false 
 }
 
 export default function Leadership() {
+  /* Board and management: live from the API (edited in /admin), bundled
+     copy until it arrives. */
+  const { board, management, ready } = useTeam()
+
   /* Reveal-on-scroll, same as About: visible unless the observer runs, with
      a failsafe if it never reports. */
   useEffect(() => {
@@ -232,7 +190,7 @@ export default function Leadership() {
       io.disconnect()
       clearTimeout(failsafe)
     }
-  }, [])
+  }, [ready]) // re-arm when the live team replaces the bundled one
 
   return (
     <>
@@ -275,7 +233,7 @@ export default function Leadership() {
           style={{ animationDelay: '620ms' }}
         >
           <dl className="mx-auto grid max-w-[100rem] grid-cols-2 divide-ink/10 px-4 sm:px-6 lg:grid-cols-4 lg:divide-x lg:px-10">
-            {facts.map((f) => (
+            {facts(board, management).map((f) => (
               <div key={f.label} className="py-5 text-center lg:px-8 lg:py-6">
                 <dt className="font-mono text-[10px] uppercase tracking-[0.28em] text-ash">
                   {f.label}
