@@ -1,6 +1,8 @@
-import { useEffect, useRef, useState } from 'react'
+import { useEffect, useMemo, useRef, useState } from 'react'
 import { Link, useSearchParams } from 'react-router-dom'
 import TreadKicker from '../components/TreadKicker'
+import LeafletMap, { MapPin } from '../components/map/LeafletMap'
+import { api, apiEnabled } from '../lib/api'
 import tyreDetail from '../assets/tyre-detail.webp'
 import bktTruck from '../assets/bkt-truck.webp'
 import tractorField from '../assets/tractor-field.webp'
@@ -22,14 +24,24 @@ const EMAIL = 'bktservice@mvdugar.com'
 const ADDRESS = 'Balaju Industrial District, Kathmandu'
 
 /* Showroom position, client-supplied. Everything map-related derives from this one
-   pair, so a correction is a one-line change.
-   `output=embed` is the keyless Maps embed — it drops a pin at `q` and needs no
-   API key. The directions link carries only a destination, so Google routes from
-   wherever the visitor actually is rather than from a baked-in origin. */
-const SHOWROOM_LAT_LNG = '27.7300363,85.3020595'
-const COORDS = '27.7300° N · 85.3021° E'
-const MAP_EMBED = `https://maps.google.com/maps?q=${SHOWROOM_LAT_LNG}&z=16&output=embed`
+   pair, so a correction is a one-line change. The directions link carries only a
+   destination, so Google routes from wherever the visitor actually is. */
+const SHOWROOM = { lat: 27.7300363, lng: 85.3020595 }
+const SHOWROOM_LAT_LNG = `${SHOWROOM.lat},${SHOWROOM.lng}`
 const DIRECTIONS_HREF = `https://www.google.com/maps/dir/?api=1&destination=${SHOWROOM_LAT_LNG}`
+const directionsTo = ({ lat, lng }) => `https://www.google.com/maps/dir/?api=1&destination=${lat},${lng}`
+
+/* The office pin, always on the map. Dealer pins come from the API (added in
+   /admin → Dealers). */
+const HQ_MARKER = {
+  id: 'hq',
+  kind: 'hq',
+  ...SHOWROOM,
+  title: 'BKT Tyres Nepal',
+  lines: [ADDRESS, 'Sun–Fri · 09:00–18:00'],
+  href: DIRECTIONS_HREF,
+}
+
 
 /* ── Inline icon set ── */
 const Icon = {
@@ -183,6 +195,35 @@ const blankForm = (tyre = '', size = '') => ({
 
 export default function Contact() {
   const [params] = useSearchParams()
+
+  /* Dealers for the map and list. null = still loading; [] = none (or the API
+     isn't connected), in which case the map shows the office alone. */
+  const [dealers, setDealers] = useState(apiEnabled ? null : [])
+  useEffect(() => {
+    if (!apiEnabled) return
+    const ctrl = new AbortController()
+    api('/api/dealers', { signal: ctrl.signal })
+      .then(setDealers)
+      .catch((err) => err.name !== 'AbortError' && setDealers([]))
+    return () => ctrl.abort()
+  }, [])
+  const pinnedDealers = useMemo(() => (dealers || []).filter((d) => d.location), [dealers])
+  const mapMarkers = useMemo(
+    () => [
+      HQ_MARKER,
+      ...pinnedDealers.map((d) => ({
+        id: d.id,
+        kind: 'dealer',
+        lat: d.location.lat,
+        lng: d.location.lng,
+        title: d.businessName,
+        lines: [[d.city, d.province].filter(Boolean).join(', '), d.address],
+        phone: d.phone,
+        href: directionsTo(d.location),
+      })),
+    ],
+    [pinnedDealers],
+  )
   const [form, setForm] = useState(() => blankForm(params.get('tyre') ?? '', params.get('size') ?? ''))
   const required = requiredFor(form)
   const prefilled = !!(params.get('tyre') || params.get('size'))
@@ -668,11 +709,12 @@ export default function Contact() {
               {/* Centred while stacked over the map; left-aligned beside it from lg. */}
               <TreadKicker onDark className="lg:justify-start">Visit us</TreadKicker>
               <h2 className="font-wide mt-6 min-w-0 text-center lg:text-left text-[clamp(2.25rem,4.5vw,3.75rem)] font-extrabold uppercase leading-[0.95] tracking-tight text-white [overflow-wrap:anywhere]">
-                Find the <span className="text-brand">office</span>
+                Find us <span className="text-brand">near you</span>
               </h2>
 
               <p className="mx-auto mt-7 max-w-lg text-center font-sans text-base leading-relaxed text-white/65 sm:text-lg lg:mx-0 lg:text-left">
-                We&rsquo;re at Balaju Industrial District, Kathmandu. Bring the tyre size
+                Our office is at Balaju Industrial District, Kathmandu, and our authorized
+                dealers are pinned on the map. Bring the tyre size
                 &mdash; or a photo of the sidewall &mdash; and we&rsquo;ll match it
                 against stock while you wait.
               </p>
@@ -730,24 +772,25 @@ export default function Contact() {
                 to sit here is what turned the map olive and inverted every label.
                 A light plate inside a hairline frame reads as a mounted map on the
                 dark section, rather than as a widget dropped in. */}
-            <figure className="m-0 min-w-0">
-              <div className="relative aspect-[4/3] w-full border border-white/15 bg-steel sm:aspect-[3/2]">
-                <iframe
-                  title={`Map showing the BKT Tyres office in ${ADDRESS}`}
-                  src={MAP_EMBED}
-                  className="absolute inset-0 block h-full w-full border-0"
-                  loading="lazy"
-                  referrerPolicy="no-referrer-when-downgrade"
-                  allowFullScreen
-                />
-              </div>
+            <figure id="dealer-map" className="m-0 min-w-0 scroll-mt-28">
+              <LeafletMap
+                markers={mapMarkers}
+                label={`Map of the BKT Tyres office in ${ADDRESS} and authorized dealers across Nepal`}
+                className="aspect-[4/3] w-full rounded-[1.2rem] ring-1 ring-white/15 sm:aspect-[3/2]"
+              />
 
-              <figcaption className="mt-5 flex flex-wrap items-center justify-between gap-x-7 gap-y-2 border-t border-white/12 pt-4 font-mono text-[10px] uppercase tracking-[0.18em] text-white/40">
-                <span className="flex items-center gap-2.5">
-                  <span aria-hidden="true" className="h-2 w-2 shrink-0 rounded-full bg-brand-glow" />
-                  Pin marks the office
+              {/* Legend: the same pins as on the map, as two labelled chips. */}
+              <figcaption className="mt-4 flex flex-wrap items-center gap-2">
+                <span className="inline-flex items-center gap-2.5 rounded-full bg-white/[0.06] py-1.5 pl-2.5 pr-3.5 ring-1 ring-white/10">
+                  <MapPin kind="hq" />
+                  <span className="font-sans text-sm font-semibold text-white">Head office</span>
+                  <span className="font-sans text-xs text-white/45">Balaju, Kathmandu</span>
                 </span>
-                <span className="text-white/25">{COORDS}</span>
+                <span className="inline-flex items-center gap-2.5 rounded-full bg-white/[0.06] py-1.5 pl-2.5 pr-3.5 ring-1 ring-white/10">
+                  <MapPin kind="dealer" />
+                  <span className="font-sans text-sm font-semibold text-white">Authorized dealers</span>
+                  <span className="rounded-full bg-brand px-2 py-0.5 font-sans text-[11px] font-bold tabular-nums text-white">{pinnedDealers.length}</span>
+                </span>
               </figcaption>
             </figure>
           </div>

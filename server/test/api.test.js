@@ -147,6 +147,24 @@ test('dealer form → application → approve → dealer, and delete', async () 
   assert.equal((await call('GET', '/api/dealers', { auth: false })).body.length, 0)
 })
 
+test('dealer map pins: saved, shown publicly, kept inside Nepal, clearable', async () => {
+  const d = await call('POST', '/api/admin/dealers', {
+    body: { businessName: 'Pokhara Tyres', province: 'Gandaki', city: 'Pokhara', location: { lat: 28.2096, lng: 83.9856 } },
+  })
+  assert.equal(d.status, 201)
+  assert.deepEqual(d.body.location, { lat: 28.2096, lng: 83.9856 })
+
+  const pub = await call('GET', '/api/dealers', { auth: false })
+  assert.deepEqual(pub.body.find((x) => x.businessName === 'Pokhara Tyres').location, { lat: 28.2096, lng: 83.9856 })
+
+  const outside = await call('PATCH', `/api/admin/dealers/${d.body.id}`, { body: { location: { lat: 40, lng: 83 } } })
+  assert.equal(outside.status, 400)
+
+  const cleared = await call('PATCH', `/api/admin/dealers/${d.body.id}`, { body: { location: null } })
+  assert.equal(cleared.body.location, null)
+  await call('DELETE', `/api/admin/dealers/${d.body.id}`)
+})
+
 test('uploads report Cloudinary status and refuse when it is not set up', async () => {
   const s = await call('GET', '/api/admin/uploads/status')
   assert.equal(typeof s.body.cloudinary, 'boolean')

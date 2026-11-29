@@ -14,6 +14,18 @@ const dealerSchema = new mongoose.Schema(
     province: { type: String, enum: [...PROVINCES, ''], default: '' },
     city: { type: String, trim: true, default: '', maxlength: 120 },
     address: { type: String, trim: true, default: '', maxlength: 300 },
+    /* Pin on the Contact page map. Optional — dealers without one are
+       listed but not pinned. Bounds keep a slip of the mouse inside Nepal. */
+    location: {
+      type: new mongoose.Schema(
+        {
+          lat: { type: Number, required: true, min: [26.3, 'That point is outside Nepal.'], max: [30.5, 'That point is outside Nepal.'] },
+          lng: { type: Number, required: true, min: [80, 'That point is outside Nepal.'], max: [88.3, 'That point is outside Nepal.'] },
+        },
+        { _id: false },
+      ),
+      default: null,
+    },
     active: { type: Boolean, default: true },
     application: { type: mongoose.Schema.Types.ObjectId, ref: 'DealerApplication', default: null },
   },

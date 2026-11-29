@@ -1,3 +1,5 @@
+import { useEffect, useState } from 'react'
+import LeafletMap, { NEPAL_CENTER } from '../components/map/LeafletMap'
 import Resource from './Resource'
 import { Badge, Button, Field, ImageField, Input, Select, TagInput, TextArea, Toggle, cx } from './ui'
 import { sectors, rangeGroups, fromApiProduct } from '../data/products'
@@ -509,9 +511,61 @@ export function PostsSection() {
 
 /* ══ Dealers ═══════════════════════════════════════════════════════════ */
 
-function DealerEditor({ value: d, set, errors }) {
+/* Starting view for the pin picker: the province's main town. */
+export const PROVINCE_CENTERS = {
+  Koshi: [26.4525, 87.2718], // Biratnagar
+  Madhesh: [26.7288, 85.9263], // Janakpur
+  Bagmati: [27.7172, 85.324], // Kathmandu
+  Gandaki: [28.2096, 83.9856], // Pokhara
+  Lumbini: [27.7006, 83.4484], // Butwal
+  Karnali: [28.6017, 81.6339], // Birendranagar
+  Sudurpashchim: [28.6833, 80.6], // Dhangadhi
+}
+
+function LocationPicker({ value, province, error, onChange }) {
+  const [lat, setLat] = useState(value?.lat ?? '')
+  const [lng, setLng] = useState(value?.lng ?? '')
+  /* keep the typed boxes in step with clicks and drags on the map */
+  useEffect(() => {
+    setLat(value?.lat ?? '')
+    setLng(value?.lng ?? '')
+  }, [value?.lat, value?.lng])
+
+  const commit = (a, b) => {
+    const nLat = Number(a)
+    const nLng = Number(b)
+    if (a !== '' && b !== '' && Number.isFinite(nLat) && Number.isFinite(nLng)) onChange({ lat: nLat, lng: nLng })
+  }
+
   return (
-    <div className="grid max-w-4xl gap-6">
+    <div className="grid gap-4">
+      <LeafletMap
+        className="aspect-[16/10] w-full rounded-xl ring-1 ring-ink/10"
+        label="Pick the dealer's location"
+        wheelZoom
+        picker={{ value, onChange, center: PROVINCE_CENTERS[province] || NEPAL_CENTER }}
+      />
+      <div className="grid gap-3 sm:grid-cols-[1fr_1fr_auto] sm:items-end">
+        <Input label="Latitude" inputMode="decimal" value={lat} placeholder="27.7172" onChange={(e) => setLat(e.target.value)} onBlur={() => commit(lat, lng)} />
+        <Input label="Longitude" inputMode="decimal" value={lng} placeholder="85.3240" onChange={(e) => setLng(e.target.value)} onBlur={() => commit(lat, lng)} />
+        <Button variant="danger" disabled={!value} onClick={() => onChange(null)}>
+          Remove pin
+        </Button>
+      </div>
+      {error && <p className="font-sans text-xs font-medium text-rust">{error}</p>}
+      <p className="font-sans text-xs leading-relaxed text-ash">
+        {value
+          ? 'Drag the pin, or click elsewhere on the map, to move it. Scroll or pinch to zoom.'
+          : 'Click the map where the shop is to drop a pin. You can also paste coordinates from Google Maps (right-click a place there to copy them). Dealers without a pin are listed on the Contact page but not shown on the map.'}
+      </p>
+    </div>
+  )
+}
+
+function DealerEditor({ value: d, set, errors }) {
+  const locError = Object.entries(errors).find(([k]) => k.startsWith('location'))?.[1]
+  return (
+    <div className="grid gap-6 xl:grid-cols-[1fr_1.1fr]">
       <Section title="Dealer">
         <div className="grid gap-4 sm:grid-cols-2">
           <Input label="Business name" required value={d.businessName} error={errors.businessName} className="sm:col-span-2" onChange={(e) => set({ businessName: e.target.value })} />
@@ -522,7 +576,10 @@ function DealerEditor({ value: d, set, errors }) {
           <Input label="City / town" value={d.city} onChange={(e) => set({ city: e.target.value })} />
           <Input label="Address" value={d.address} className="sm:col-span-2" onChange={(e) => set({ address: e.target.value })} />
         </div>
-        <Toggle label="Active dealer" hint="Inactive dealers stay on file but aren't listed publicly." checked={d.active} onChange={(v) => set({ active: v })} />
+        <Toggle label="Active dealer" hint="Inactive dealers stay on file but aren't shown on the website." checked={d.active} onChange={(v) => set({ active: v })} />
+      </Section>
+      <Section title="Location on map" hint="Shown as a pin on the Contact page map.">
+        <LocationPicker value={d.location} province={d.province} error={locError} onChange={(loc) => set({ location: loc })} />
       </Section>
     </div>
   )
@@ -541,7 +598,7 @@ export function DealersSection() {
       statusOf={(d) => live(d.active, 'Active', 'Inactive')}
       searchPlaceholder="Search name, contact, city or phone"
       filter={{ key: 'province', label: 'Province', options: PROVINCES.map((p) => ({ value: p, label: p })) }}
-      blank={{ businessName: '', contactName: '', phone: '', email: '', province: '', city: '', address: '', active: true }}
+      blank={{ businessName: '', contactName: '', phone: '', email: '', province: '', city: '', address: '', location: null, active: true }}
       Editor={DealerEditor}
       columns={[
         {
@@ -569,6 +626,7 @@ export function DealersSection() {
           ),
         },
         { label: 'Location', render: (d) => [d.city, d.province].filter(Boolean).join(', ') || <span className="text-ash">—</span> },
+        { label: 'Map', render: (d) => (d.location ? <Badge tone="green">Pinned</Badge> : <Badge tone="amber">No pin</Badge>) },
         { label: 'Status', render: (d) => <Badge tone={d.active ? 'green' : 'neutral'}>{d.active ? 'Active' : 'Inactive'}</Badge> },
       ]}
     />

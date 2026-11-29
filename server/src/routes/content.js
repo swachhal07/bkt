@@ -16,7 +16,7 @@ const productIn = ({ isNew, ...rest }) => (isNew === undefined ? rest : { ...res
 
 const teamFields = ['name', 'role', 'bio', 'group', 'photo', 'order', 'published']
 const postFields = ['slug', 'title', 'category', 'publishedAt', 'read', 'image', 'alt', 'excerpt', 'body', 'published']
-const dealerFields = ['businessName', 'contactName', 'phone', 'email', 'province', 'city', 'address', 'active']
+const dealerFields = ['businessName', 'contactName', 'phone', 'email', 'province', 'city', 'address', 'location', 'active']
 
 /* ── Public, read-only ──────────────────────────────────────────────── */
 
@@ -48,7 +48,7 @@ publicRouter.get('/posts/:slug', async (req, res) => {
 publicRouter.get('/dealers', async (_req, res) => {
   res.json(
     await Dealer.find({ active: true })
-      .select('businessName phone province city address')
+      .select('businessName phone province city address location')
       .sort({ province: 1, businessName: 1 }),
   )
 })

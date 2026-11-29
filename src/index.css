@@ -684,3 +684,115 @@ textarea:-webkit-autofill {
   }
 }
 
+
+/* ── Dealer map (Leaflet) ───────────────────────────────────────────
+   Pins are divIcons drawn inline; these strip Leaflet's default icon box
+   and give popups the site's type and corners. */
+.bkt-pin {
+  background: none;
+  border: 0;
+}
+.leaflet-container {
+  font-family: var(--font-sans, Manrope, system-ui, sans-serif);
+}
+.leaflet-popup-content-wrapper {
+  border-radius: 14px;
+  box-shadow: 0 14px 34px -14px rgba(12, 13, 15, 0.45);
+}
+.leaflet-popup-content {
+  margin: 14px 18px 14px 16px;
+}
+.bkt-popup {
+  display: grid;
+  gap: 3px;
+  min-width: 11rem;
+  font-size: 13px;
+  line-height: 1.4;
+  color: #5b6270;
+}
+.bkt-popup strong {
+  font-size: 14px;
+  font-weight: 700;
+  color: #16181c;
+}
+.bkt-popup a {
+  margin-top: 4px;
+  font-weight: 700;
+  color: #007735;
+}
+.bkt-popup-tag {
+  font: 600 10px/1 ui-monospace, SFMono-Regular, Menlo, monospace;
+  letter-spacing: 0.18em;
+  text-transform: uppercase;
+  color: #007735;
+}
+/* Muted greyscale basemap so the green pins carry the colour. Only the
+   tile layer is filtered; pins and popups sit in their own panes. */
+.leaflet-tile-pane {
+  filter: grayscale(1) contrast(0.92) brightness(1.04);
+}
+
+/* Map markers (see LeafletMap.jsx). */
+.bkt-mk {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  height: 100%;
+  justify-content: flex-end;
+  transform-origin: 50% 100%;
+  transition: transform 0.2s ease-out;
+  filter: drop-shadow(0 6px 8px rgba(12, 13, 15, 0.32));
+}
+.leaflet-marker-icon:hover .bkt-mk,
+.leaflet-marker-icon:focus-visible .bkt-mk {
+  transform: translateY(-2px) scale(1.08);
+}
+.leaflet-marker-icon:focus-visible {
+  outline: none;
+}
+.bkt-mk__head {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  width: 34px;
+  height: 34px;
+  border-radius: 999px;
+  border: 2.5px solid #fff;
+  background: #007735;
+  color: #fff;
+}
+.bkt-mk--pick .bkt-mk__head {
+  width: 40px;
+  height: 40px;
+  cursor: grab;
+}
+.bkt-mk__badge {
+  display: flex;
+  align-items: center;
+  height: 36px;
+  padding: 0 10px;
+  border-radius: 10px;
+  border: 2px solid #007735;
+  background: #fff;
+}
+.bkt-mk__badge img {
+  display: block;
+  height: 22px;
+  width: auto;
+}
+.bkt-mk__tail {
+  width: 0;
+  height: 0;
+  margin-top: -1px;
+  border-left: 6px solid transparent;
+  border-right: 6px solid transparent;
+  border-top: 9px solid #fff;
+}
+.bkt-mk--hq .bkt-mk__tail {
+  border-top-color: #007735;
+}
+@media (prefers-reduced-motion: reduce) {
+  .bkt-mk {
+    transition: none;
+  }
+}
