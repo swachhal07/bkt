@@ -8,6 +8,7 @@ import About from './pages/About'
 import Blog from './pages/Blog'
 import BlogPost from './pages/BlogPost'
 import Contact from './pages/Contact'
+import Dealer from './pages/Dealer'
 import Leadership from './pages/Leadership'
 import ProductDetail from './pages/ProductDetail'
 import HeroLab from './pages/HeroLab'
@@ -70,6 +71,7 @@ export default function App() {
           <Route path="/blog" element={<Blog />} />
           <Route path="/blog/:slug" element={<BlogPost />} />
           <Route path="/contact" element={<Contact />} />
+          <Route path="/become-a-dealer" element={<Dealer />} />
           <Route path="/privacy-policy" element={<PrivacyPolicy />} />
           <Route path="/terms" element={<Terms />} />
           <Route path="*" element={<NotFound />} />

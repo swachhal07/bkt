@@ -3,8 +3,7 @@ import bktLogo from '../assets/bkt-logo-elevate-on-dark.png'
 import dugarLogo from '../assets/dugar-logo.png'
 
 /* Address, phone and email are from the BKT Tire Nepal Distributor Facebook
-   page (facebook.com/bkttirenepal), kept in step with Contact. Social and
-   legal links are still placeholders. */
+   page (facebook.com/bkttirenepal), kept in step with Contact. */
 
 /* ────────────────────────────────────────────────────────────────────
    FOOTER — rebuilt from a centred stack into a masthead.
@@ -65,6 +64,26 @@ const contact = [
   { label: 'Email', value: 'bktservice@mvdugar.com', href: 'mailto:bktservice@mvdugar.com' },
 ]
 
+/* Social profiles. Facebook is the distributor's own page (the source of the
+   contact details above); the TikTok handle was supplied by the client. */
+const socials = [
+  { label: 'Facebook', href: 'https://www.facebook.com/bkttirenepal', icon: 'facebook' },
+  { label: 'TikTok', href: 'https://www.tiktok.com/@bkt_tires_nepal', icon: 'tiktok' },
+]
+
+const SocialIcon = {
+  facebook: (p) => (
+    <svg viewBox="0 0 24 24" fill="currentColor" aria-hidden="true" {...p}>
+      <path d="M13.5 21v-7.5h2.5l.4-3h-2.9V8.6c0-.9.3-1.5 1.5-1.5h1.5V4.4c-.3 0-1.2-.1-2.2-.1-2.2 0-3.8 1.4-3.8 3.9v2.3H8v3h2.5V21h3Z" />
+    </svg>
+  ),
+  tiktok: (p) => (
+    <svg viewBox="0 0 24 24" fill="currentColor" aria-hidden="true" {...p}>
+      <path d="M16.6 3h-3v12.1a2.6 2.6 0 1 1-2.6-2.6c.3 0 .5 0 .8.1V9.5a5.7 5.7 0 1 0 4.8 5.6V9.2a7 7 0 0 0 4.1 1.3V7.5a4.1 4.1 0 0 1-4.1-4.5Z" />
+    </svg>
+  ),
+}
+
 const Arrow = (p) => (
   <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true" {...p}>
     <path d="M5 12h14M13 6l6 6-6 6" />
@@ -103,6 +122,31 @@ export default function Footer() {
               </Link>
               <span className="h-9 w-px bg-white/20" aria-hidden="true" />
               <img src={dugarLogo} alt="MV Dugar Group" className="h-11 w-auto sm:h-12" />
+            </div>
+
+            {/* Socials, under the marks: round buttons that fill brand green
+                from the left on hover, like the site's other buttons. */}
+            <div className="mt-6 flex items-center justify-center gap-4 xl:justify-start">
+              <Legend>Follow us</Legend>
+              <ul className="flex items-center gap-2.5">
+                {socials.map((s) => {
+                  const Icon = SocialIcon[s.icon]
+                  return (
+                    <li key={s.label}>
+                      <a
+                        href={s.href}
+                        target="_blank"
+                        rel="noopener noreferrer"
+                        aria-label={`BKT Tire Nepal on ${s.label} (opens in a new tab)`}
+                        className="group relative flex h-10 w-10 items-center justify-center overflow-hidden rounded-full border border-white/15 bg-white/5 text-white focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-brand-glow"
+                      >
+                        <span aria-hidden="true" className="absolute inset-0 origin-left scale-x-0 bg-brand transition-transform duration-500 ease-out group-hover:scale-x-100 motion-reduce:transition-none" />
+                        <Icon className="relative h-[18px] w-[18px]" />
+                      </a>
+                    </li>
+                  )
+                })}
+              </ul>
             </div>
           </div>
 

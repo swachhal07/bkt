@@ -234,6 +234,43 @@ body {
   transform: scaleY(1);
 }
 
+/* Dealer route (Become a dealer · How it works). The track draws across
+   (or down, stacked) over ~1.7s; each step slab turns brand green at its
+   own --d, timed to when the line reaches it. Reduced motion: everything
+   is simply in its finished state. */
+.dealer-route .route-join {
+  transform: scaleY(0);
+  transform-origin: top;
+  transition: transform 0.42s linear var(--d);
+}
+@media (min-width: 64rem) {
+  .dealer-route .route-join {
+    transform: scaleX(0);
+    transform-origin: left;
+  }
+}
+.dealer-route.is-visible .route-join { transform: none; }
+.dealer-route .route-slab {
+  transition: background-color 0.5s ease-out var(--d), border-color 0.5s ease-out var(--d);
+}
+.dealer-route .route-num {
+  transition: color 0.5s ease-out var(--d);
+}
+.dealer-route.is-visible .route-slab {
+  background-color: var(--color-brand);
+  border-color: var(--color-brand);
+}
+.dealer-route.is-visible .route-num {
+  color: var(--color-brand-glow);
+}
+@media (prefers-reduced-motion: reduce) {
+  .dealer-route .route-join,
+  .dealer-route .route-slab,
+  .dealer-route .route-num {
+    transition: none;
+  }
+}
+
 .anim-rise {
   animation: rise 0.9s cubic-bezier(0.16, 1, 0.3, 1) both;
 }

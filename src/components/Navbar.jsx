@@ -4,6 +4,17 @@ import logo from '../assets/bkt-logo-elevate-on-dark.png' // tagline whitened fo
 import logoSolid from '../assets/logo-consumer-on_light@2x-1.png'
 import dugarLogo from '../assets/dugar-logo.png'
 
+const pages = [
+  { to: '/', label: 'Home' },
+  { to: '/products', label: 'Products' },
+  { to: '/about', label: 'About' },
+  { to: '/leadership', label: 'Leadership' },
+  { to: '/blog', label: 'Blog' },
+  { to: '/contact', label: 'Contact Us' },
+]
+
+const DEALER_HREF = '/become-a-dealer'
+
 export default function Navbar() {
   const [open, setOpen] = useState(false)
   const [scrolled, setScrolled] = useState(false)
@@ -99,9 +110,12 @@ export default function Navbar() {
           scrolled && !hidden ? 'scale-x-100 delay-100' : 'scale-x-0'
         }`}
       />
-      <nav className="relative flex items-center px-4 py-5 sm:px-6 lg:px-24 lg:pr-10">
+      {/* Three columns from xl: logo left, page links centred, the dealer
+          button right. The two outer columns are flex-1 so they
+          always match in width, which keeps the middle truly centred. */}
+      <nav className="relative flex items-center px-4 py-5 sm:px-6 xl:px-10">
         {/* Logo (left) */}
-        <div className="flex items-center gap-3 sm:gap-4">
+        <div className="flex items-center gap-3 sm:gap-4 xl:flex-1">
           <img
             src={dugarLogo}
             alt="MV Dugar Group"
@@ -126,26 +140,38 @@ export default function Navbar() {
           </Link>
         </div>
 
-        {/* Links (right, next to Contact) */}
-        <div className="hidden items-center gap-10 md:ml-auto md:flex">
-          <NavLink to="/" end className={linkClass}>Home</NavLink>
+        {/* Page links (centre) */}
+        <div className="hidden items-center gap-8 xl:flex 2xl:gap-10">
+          {pages.map((p) => (
+            <NavLink key={p.to} to={p.to} end={p.to === '/'} className={linkClass}>
+              {p.label}
+            </NavLink>
+          ))}
+        </div>
 
-          <NavLink to="/products" className={linkClass}>Products</NavLink>
-
-          <NavLink to="/about" className={linkClass}>About</NavLink>
-
-          <NavLink to="/leadership" className={linkClass}>Leadership</NavLink>
-
-          <NavLink to="/blog" className={linkClass}>Blog</NavLink>
-
-          <NavLink to="/contact" className={linkClass}>Contact Us</NavLink>
+        {/* Dealer button (right) */}
+        <div className="hidden flex-1 items-center justify-end gap-6 xl:flex 2xl:gap-7">
+          <Link
+            to={DEALER_HREF}
+            className={`group relative inline-flex items-center gap-2.5 overflow-hidden whitespace-nowrap rounded-full border px-7 py-3.5 text-base font-semibold transition-colors duration-300 hover:text-white focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-brand ${
+              transparent
+                ? 'border-white/40 bg-transparent text-white'
+                : 'border-brand text-brand'
+            }`}
+          >
+            <span aria-hidden="true" className="absolute inset-0 origin-left scale-x-0 bg-brand transition-transform duration-500 ease-out group-hover:scale-x-100 motion-reduce:transition-none" />
+            <span className="relative">Become a dealer</span>
+            <svg className="relative h-4 w-4 transition-transform duration-500 ease-out group-hover:translate-x-1" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.5" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
+              <path d="M5 12h14M13 6l6 6-6 6" />
+            </svg>
+          </Link>
         </div>
 
         {/* Mobile toggle */}
-        <div className="ml-auto flex items-center md:hidden">
+        <div className="ml-auto flex items-center xl:hidden">
           <button
             type="button"
-            className={`md:hidden ${transparent ? 'text-white' : 'text-ink'}`}
+            className={`xl:hidden ${transparent ? 'text-white' : 'text-ink'}`}
             aria-label="Toggle menu"
             aria-expanded={open}
             onClick={() => setOpen((v) => !v)}
@@ -163,34 +189,26 @@ export default function Navbar() {
 
       {/* Mobile menu */}
       {open && (
-        <div className="border-t border-gray-200 bg-white md:hidden">
+        <div className="border-t border-gray-200 bg-white xl:hidden">
           <div className="flex flex-col px-4 py-2">
-            <NavLink to="/" end onClick={() => setOpen(false)} className="text-base font-medium text-ink hover:text-brand">
-              <span className="block py-3">Home</span>
-            </NavLink>
-
-            <NavLink to="/products" onClick={() => setOpen(false)} className="text-base font-medium text-ink hover:text-brand">
-              <span className="block py-3">Products</span>
-            </NavLink>
-
-            <NavLink to="/about" onClick={() => setOpen(false)} className="text-base font-medium text-ink hover:text-brand">
-              <span className="block py-3">About</span>
-            </NavLink>
-
-            <NavLink to="/leadership" onClick={() => setOpen(false)} className="text-base font-medium text-ink hover:text-brand">
-              <span className="block py-3">Leadership</span>
-            </NavLink>
-
-            <NavLink to="/blog" onClick={() => setOpen(false)} className="text-base font-medium text-ink hover:text-brand">
-              <span className="block py-3">Blog</span>
-            </NavLink>
+            {pages.map((p) => (
+              <NavLink
+                key={p.to}
+                to={p.to}
+                end={p.to === '/'}
+                onClick={() => setOpen(false)}
+                className="text-base font-medium text-ink hover:text-brand"
+              >
+                <span className="block py-3">{p.label}</span>
+              </NavLink>
+            ))}
 
             <Link
-              to="/contact"
+              to={DEALER_HREF}
               onClick={() => setOpen(false)}
-              className="mt-3 mb-2 rounded-full bg-brand px-6 py-3 text-center text-sm font-semibold text-white hover:bg-brand-dark"
+              className="mt-3 mb-2 rounded-full border border-brand px-6 py-3 text-center text-sm font-semibold text-brand hover:bg-brand hover:text-white"
             >
-              Contact Us
+              Become a dealer
             </Link>
           </div>
         </div>

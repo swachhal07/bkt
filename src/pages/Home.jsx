@@ -1,4 +1,5 @@
 import { useEffect, useLayoutEffect, useRef, useState } from 'react'
+import { createPortal } from 'react-dom'
 import { Link } from 'react-router-dom'
 import TreadKicker from '../components/TreadKicker'
 import agriSector from '../assets/sector-agriculture.webp' // BKT key visual: tractor + combine at harvest
@@ -11,6 +12,11 @@ import tyreDetail from '../assets/tyre-detail.webp' // macro tyre sidewall detai
 /* "BKT Monster Truck Tire" by TaurusEmerald, CC BY-SA 4.0, via Wikimedia
    Commons — resized to 1600px. Credited under the Spot a fake photo. */
 import bktSidewall from '../assets/bkt-tyre-sidewall.jpg'
+/* Client-supplied BKT brand film, re-encoded from the 25 MB upload to
+   ~13 MB (H.264 CRF 31, AAC 96k, faststart so it starts before it has
+   fully downloaded). The poster is a frame of the opening BKT logo. */
+import heroVideo from '../assets/hero-video.mp4'
+import heroPoster from '../assets/hero-poster.webp'
 
 const marqueeItems = [
   'Authorized BKT Distributor',
@@ -174,6 +180,20 @@ const fakeChecks = [
 
 
 const pad = (n) => String(n + 1).padStart(2, '0')
+
+/* Become a dealer. Kept to what the distributor already offers elsewhere on
+   the site (genuine stock, warranty, technical help, nationwide dispatch) —
+   no margins or terms, which are the client's to state. */
+const dealerPerks = [
+  'Genuine stock with the full manufacturer warranty',
+  'Agriculture and OTR ranges, dispatched nationwide',
+  'Fitment and technical support from our team',
+]
+const dealerSteps = [
+  { title: 'Tell us about your business' },
+  { title: 'We call to talk it through' },
+  { title: 'Agree terms, take first stock' },
+]
 
 /* Section marker: the site-wide tread ticks (TreadKicker). Here `tone =
    'light'` means a light label for the dark sections. */
@@ -488,6 +508,188 @@ const SpotFake = () => {
   )
 }
 
+/* Hero film. Browsers only autoplay muted video, so it runs silent behind
+   the hero (cropped to fill the screen) with a sound toggle in the corner.
+   "Watch full film" opens FilmViewer: the whole, uncropped frame with sound
+   and native controls — what a phone user needs, since a portrait screen
+   crops this widescreen film to a narrow strip of its middle. Visitors who
+   ask for reduced motion get the still poster behind the hero instead. */
+const ctrlBtn =
+  'flex h-11 w-11 items-center justify-center rounded-full border border-white/20 bg-carbon/40 text-white backdrop-blur-sm transition-colors hover:border-brand-glow hover:text-brand-glow focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-brand-glow'
+
+function HeroVideo() {
+  const ref = useRef(null)
+  const openerRef = useRef(null)
+  const [muted, setMuted] = useState(true)
+  const [viewing, setViewing] = useState(false)
+  const [still] = useState(
+    () => typeof window !== 'undefined' && window.matchMedia?.('(prefers-reduced-motion: reduce)').matches,
+  )
+
+  const toggleSound = () => {
+    const v = ref.current
+    if (!v) return
+    v.muted = !v.muted
+    setMuted(v.muted)
+    if (!v.muted) v.play().catch(() => {})
+  }
+
+  /* The background film pauses while the viewer is open — one soundtrack
+     at a time — and picks up again on close. */
+  const openViewer = () => {
+    ref.current?.pause()
+    setViewing(true)
+  }
+  const closeViewer = () => {
+    setViewing(false)
+    ref.current?.play().catch(() => {})
+    setTimeout(() => openerRef.current?.focus(), 0)
+  }
+
+  return (
+    <>
+      {still ? (
+        <img
+          src={heroPoster}
+          alt=""
+          aria-hidden="true"
+          className="absolute inset-0 h-full w-full object-cover object-center"
+        />
+      ) : (
+        <video
+          ref={ref}
+          src={heroVideo}
+          poster={heroPoster}
+          autoPlay
+          muted
+          loop
+          playsInline
+          preload="auto"
+          onVolumeChange={(e) => setMuted(e.currentTarget.muted)}
+          aria-hidden="true"
+          className="anim-fade absolute inset-0 h-full w-full object-cover object-center"
+        />
+      )}
+
+      {/* Watch button and sound toggle side by side, bottom-right above the
+          ticker. */}
+      <div className="absolute inset-x-0 bottom-20 z-10 flex items-center justify-end gap-2.5 px-4 sm:px-6 lg:px-10">
+        <button
+          ref={openerRef}
+          type="button"
+          onClick={openViewer}
+          className="group relative inline-flex items-center gap-3 overflow-hidden rounded-full border border-white/20 bg-carbon/40 py-2 pl-2 pr-5 font-sans text-xs font-bold uppercase tracking-[0.16em] text-white backdrop-blur-sm focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-brand-glow sm:text-sm"
+        >
+          <span aria-hidden="true" className="absolute inset-0 origin-left scale-x-0 bg-brand transition-transform duration-500 ease-out group-hover:scale-x-100" />
+          <span className="relative flex h-8 w-8 items-center justify-center rounded-full bg-white text-carbon">
+            <svg viewBox="0 0 24 24" className="ml-0.5 h-3.5 w-3.5" fill="currentColor" aria-hidden="true">
+              <path d="M7 4.5v15l13-7.5-13-7.5Z" />
+            </svg>
+          </span>
+          <span className="relative">Watch full film</span>
+        </button>
+
+        {!still && (
+          <button
+            type="button"
+            onClick={toggleSound}
+            aria-pressed={!muted}
+            aria-label={muted ? 'Turn sound on' : 'Turn sound off'}
+            className={ctrlBtn}
+          >
+            <svg viewBox="0 0 24 24" className="h-5 w-5" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
+              <path d="M11 5 6 9H2v6h4l5 4V5Z" />
+              {muted ? (
+                <path d="m22 9-6 6M16 9l6 6" />
+              ) : (
+                <path d="M15.5 8.5a5 5 0 0 1 0 7M19 5a10 10 0 0 1 0 14" />
+              )}
+            </svg>
+          </button>
+        )}
+      </div>
+
+      {viewing && <FilmViewer onClose={closeViewer} />}
+    </>
+  )
+}
+
+/* Full-frame viewer: a dark overlay above everything (navbar included),
+   the film uncropped at 16:9 with sound and native controls, a label and
+   Close on a rule above it, and a one-line caption under it. Esc, Close or
+   a tap on the backdrop closes it; page scroll is locked while open. */
+function FilmViewer({ onClose }) {
+  const closeRef = useRef(null)
+  const videoRef = useRef(null)
+
+  useEffect(() => {
+    const prevOverflow = document.body.style.overflow
+    document.body.style.overflow = 'hidden'
+    closeRef.current?.focus()
+    const onKey = (e) => {
+      if (e.key === 'Escape') onClose()
+    }
+    window.addEventListener('keydown', onKey)
+    const v = videoRef.current
+    if (v) {
+      v.muted = false
+      v.play().catch(() => {
+        /* Some browsers refuse unmuted play outside a direct gesture —
+           fall back to muted so the film still runs; the controls can
+           unmute it. */
+        v.muted = true
+        v.play().catch(() => {})
+      })
+    }
+    return () => {
+      document.body.style.overflow = prevOverflow
+      window.removeEventListener('keydown', onKey)
+    }
+  }, [onClose])
+
+  return createPortal(
+    <div
+      role="dialog"
+      aria-modal="true"
+      aria-label="BKT brand film, full frame"
+      onClick={(e) => {
+        if (e.target === e.currentTarget) onClose()
+      }}
+      className="anim-fade fixed inset-0 z-[100] flex items-center justify-center overflow-y-auto bg-[#0e0d0c]/95 px-4 py-10 backdrop-blur-sm sm:px-8"
+    >
+      <div className="w-full max-w-5xl">
+        <div className="flex items-center justify-between pb-3">
+          <span className="font-mono text-[11px] font-semibold uppercase tracking-[0.24em] text-white/70">
+            Full frame
+          </span>
+          <button
+            ref={closeRef}
+            type="button"
+            onClick={onClose}
+            className="inline-flex items-center gap-1.5 font-mono text-[11px] font-semibold uppercase tracking-[0.24em] text-white/70 transition-colors hover:text-brand-glow focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-4 focus-visible:outline-brand-glow"
+          >
+            Close <span aria-hidden="true" className="text-sm leading-none">&times;</span>
+          </button>
+        </div>
+        <video
+          ref={videoRef}
+          src={heroVideo}
+          poster={heroPoster}
+          controls
+          playsInline
+          preload="auto"
+          className="aspect-video w-full bg-black object-contain ring-1 ring-white/10"
+        />
+        <p className="mx-auto mt-4 max-w-md text-balance text-center font-sans text-sm leading-relaxed text-white/60">
+          The hero crops this film to fill the screen and runs it silent. This is
+          the whole frame, with sound.
+        </p>
+      </div>
+    </div>,
+    document.body,
+  )
+}
+
 export default function Home() {
   const [openFaq, setOpenFaq] = useState(0)
 
@@ -534,22 +736,17 @@ export default function Home() {
   return (
     <>
       {/* ── Hero ─────────────────────────────────────────────── */}
-      <section className="relative flex min-h-screen items-center overflow-hidden bg-carbon text-white">
-        <img
-          src={tyreLineup}
-          alt="The BKT AGRIMAX tyre range lined up on a country road through the fields"
-          className="anim-fade absolute inset-0 h-full w-full object-cover object-center"
-          style={{ transform: 'scale(1.08) translateY(3%)' }}
-          fetchPriority="high"
-          decoding="async"
-        />
+      {/* Full-height on every screen (svh so phone browser bars don't push
+          the ticker off); the uncropped film is one tap away in FilmViewer. */}
+      <section className="relative flex min-h-[100svh] items-center overflow-hidden bg-carbon text-white">
+        <HeroVideo />
         <div className="pointer-events-none absolute inset-x-0 top-0 h-48 bg-gradient-to-b from-carbon/85 via-carbon/35 to-transparent" />
         <div className="pointer-events-none absolute inset-x-0 bottom-0 h-64 bg-gradient-to-t from-carbon/85 via-carbon/30 to-transparent" />
 
         {/* Credentials rail — hairline-ruled ticker pinned to the hero's bottom edge.
             Items are duplicated once so the -50% marquee loops seamlessly; the second
             half is aria-hidden so the list is announced only once. */}
-        <div className="marquee-pause absolute inset-x-0 bottom-0 overflow-hidden border-t border-white/12 py-3.5 [-webkit-mask-image:linear-gradient(to_right,transparent,#000_5%,#000_95%,transparent)] [mask-image:linear-gradient(to_right,transparent,#000_5%,#000_95%,transparent)]">
+        <div className="marquee-pause absolute inset-x-0 bottom-0 overflow-hidden py-3.5 [-webkit-mask-image:linear-gradient(to_right,transparent,#000_5%,#000_95%,transparent)] [mask-image:linear-gradient(to_right,transparent,#000_5%,#000_95%,transparent)]">
           <ul className="flex w-max animate-marquee-slow items-center">
             {[...marqueeItems, ...marqueeItems].map((item, i) => (
               <li
@@ -747,6 +944,78 @@ export default function Home() {
                 </div>
               </div>
             ))}
+          </div>
+        </div>
+      </section>
+
+      {/* ── Become a dealer ───────────────────────────────────────
+          A carbon panel on white: the pitch and the button on the left, the
+          range banner on the right with the three steps on a skewed brand
+          slab over its foot. The button opens the
+          Become a dealer page. */}
+      <section id="dealer" className="relative scroll-mt-24 bg-white pt-20 sm:pt-28">
+        <div className="mx-auto max-w-7xl px-4 sm:px-6 lg:px-8">
+          <div className="reveal relative grid overflow-hidden rounded-[1.6rem] bg-carbon text-white lg:grid-cols-[1fr_1.1fr]">
+            <div className="relative z-10 px-6 py-12 text-center sm:px-12 sm:py-16 lg:py-20 lg:text-left">
+              <Kicker tone="light" className="lg:justify-start">Become a dealer</Kicker>
+              <h2 className="font-wide mt-6 text-balance text-[clamp(2.5rem,5vw,4.25rem)] font-bold uppercase leading-[0.95] tracking-tight">
+                Sell genuine BKT
+                <br />
+                <span className="text-brand">in your district</span>
+              </h2>
+              <p className="mx-auto mt-6 max-w-md font-sans text-base leading-relaxed text-white/70 sm:text-lg lg:mx-0">
+                Run a tyre shop, workshop or farm-machinery outlet? Stock the
+                genuine range straight from the authorized distributor, with our
+                team behind every sale.
+              </p>
+
+              <ul className="mx-auto mt-8 grid max-w-md gap-3 text-left lg:mx-0">
+                {dealerPerks.map((perk) => (
+                  <li key={perk} className="flex items-baseline gap-3 font-sans text-[15px] text-white/85">
+                    <span aria-hidden="true" className="h-2 w-2 shrink-0 -skew-x-[20deg] bg-brand-glow" />
+                    {perk}
+                  </li>
+                ))}
+              </ul>
+
+              <Link
+                to="/become-a-dealer"
+                className="group relative mt-10 inline-flex items-center gap-3 overflow-hidden rounded-full border border-white/15 bg-white/5 px-7 py-4 font-sans text-sm font-bold uppercase tracking-[0.16em] text-white focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-brand-glow"
+              >
+                <span aria-hidden="true" className="absolute inset-0 origin-left scale-x-0 bg-brand transition-transform duration-500 ease-out group-hover:scale-x-100" />
+                <span className="relative">Apply to become a dealer</span>
+                <svg className="relative h-4 w-4 transition-transform duration-500 ease-out group-hover:translate-x-1.5" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.5" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
+                  <path d="M5 12h14M13 6l6 6-6 6" />
+                </svg>
+              </Link>
+            </div>
+
+            <div className="relative min-h-[26rem] lg:min-h-0">
+              <img
+                src={tyreLineup}
+                alt="The BKT agricultural tyre range lined up on a country road"
+                loading="lazy"
+                decoding="async"
+                className="absolute inset-0 h-full w-full object-cover object-center"
+              />
+              <div aria-hidden="true" className="absolute inset-0 bg-gradient-to-t from-carbon via-carbon/30 to-transparent lg:bg-gradient-to-r lg:from-carbon lg:via-carbon/10" />
+
+              <ol className="absolute inset-x-4 bottom-4 grid gap-2 sm:inset-x-8 sm:bottom-8 sm:grid-cols-3">
+                {dealerSteps.map((s, i) => (
+                  <li
+                    key={s.title}
+                    className="-skew-x-[9deg] rounded-[1rem_0.3rem_1rem_0.3rem] bg-brand px-5 py-4"
+                  >
+                    <div className="skew-x-[9deg]">
+                      <span className="font-display text-2xl font-black italic leading-none text-brand-glow tabular-nums">
+                        {pad(i)}
+                      </span>
+                      <span className="mt-1.5 block font-sans text-sm font-bold leading-snug">{s.title}</span>
+                    </div>
+                  </li>
+                ))}
+              </ol>
+            </div>
           </div>
         </div>
       </section>

@@ -330,7 +330,7 @@ export default function Contact() {
               </h1>
 
               <p className="anim-rise mx-auto mt-8 max-w-xl font-sans text-base leading-relaxed text-ash sm:text-lg lg:mx-0" style={{ animationDelay: '420ms' }}>
-                Sizing advice, a fleet quote, or a dealership enquiry — fill in the
+                Sizing advice, a fleet quote, or a warranty claim — fill in the
                 sheet below and it lands with the person who can actually answer it.
                 Genuine BKT stock, straight answers, no runaround.
               </p>
