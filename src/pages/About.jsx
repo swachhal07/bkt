@@ -96,7 +96,7 @@ const facts = [
   { label: 'Role', value: 'Authorised BKT distributor' },
   { label: 'Based', value: 'Kathmandu, Nepal' },
   { label: 'Hours', value: 'Sun–Fri · 09–18' },
-  { label: 'Dispatch', value: 'Nationwide · 48h' },
+  { label: 'Dealers', value: 'All 7 provinces' },
 ]
 
 /* Number tile on each commitment photo, in the greens of the logo. */

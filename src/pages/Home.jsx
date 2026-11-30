@@ -2,6 +2,7 @@ import { useEffect, useLayoutEffect, useRef, useState } from 'react'
 import { createPortal } from 'react-dom'
 import { Link } from 'react-router-dom'
 import TreadKicker from '../components/TreadKicker'
+import { DEALERS } from '../data/dealers'
 import agriSector from '../assets/sector-agriculture.webp' // BKT key visual: tractor + combine at harvest
 import otrSector from '../assets/sector-otr.webp' // BKT key visual: haul truck + loader in a quarry
 
@@ -66,10 +67,14 @@ const reasons = [
   },
 ]
 
+/* Only figures the site can stand behind: BKT came to Nepal through the MV
+   Dugar Group in 2021 (the group itself dates from 1884, see About), and the
+   dealer count is the client-supplied list. `from` starts a count-up
+   somewhere sensible (a year counting up from 0 reads oddly). */
 const stats = [
-  { value: '25+', label: 'Years in the trade' },
-  { value: '300+', label: 'Sizes kept in stock' },
-  { value: '48h', label: 'Typical dispatch time' },
+  { value: '2021', from: 2000, label: 'BKT in Nepal since' },
+  { value: '140+', label: 'Years of MV Dugar' },
+  { value: String(DEALERS.length), label: 'Dealers nationwide' },
   { value: '100%', label: 'Genuine BKT product' },
 ]
 
@@ -82,9 +87,9 @@ const statSlabs = [
   'bg-white text-carbon',
 ]
 
-/* Counts a stat like '300+' up from 0 the first time it scrolls into view.
+/* Counts a stat like '140+' up from 0 (or from `from`) the first time it scrolls into view.
    Reduced motion, or no IntersectionObserver, shows the final value. */
-function CountUp({ value }) {
+function CountUp({ value, from = 0 }) {
   const [, num, suffix] = value.match(/^(\d+)(.*)$/)
   const target = Number(num)
   const ref = useRef(null)
@@ -94,7 +99,7 @@ function CountUp({ value }) {
     const el = ref.current
     if (!el || !('IntersectionObserver' in window)) return
     if (window.matchMedia('(prefers-reduced-motion: reduce)').matches) return
-    setN(0)
+    setN(from)
     let raf
     const io = new IntersectionObserver(
       ([entry]) => {
@@ -103,7 +108,7 @@ function CountUp({ value }) {
         const t0 = performance.now()
         const tick = (t) => {
           const p = Math.min(1, (t - t0) / 1400)
-          setN(Math.round(target * (1 - Math.pow(1 - p, 4))))
+          setN(Math.round(from + (target - from) * (1 - Math.pow(1 - p, 4))))
           if (p < 1) raf = requestAnimationFrame(tick)
         }
         raf = requestAnimationFrame(tick)
@@ -134,7 +139,7 @@ const faqs = [
   },
   {
     q: 'Do you deliver nationwide?',
-    a: 'Yes. We move stock quickly to your farm, depot, or job site wherever you are, with a typical dispatch time of around 48 hours.',
+    a: 'Yes. We move stock quickly to your farm, depot, or job site wherever you are, through our authorized dealers in all seven provinces.',
   },
   {
     q: 'Can you help me choose the right size?',
@@ -914,13 +919,16 @@ export default function Home() {
         <div className="relative mx-auto max-w-7xl px-4 sm:px-6 lg:px-8">
           <div className="grid grid-cols-2 gap-3 sm:gap-4 lg:grid-cols-4 lg:px-8">
             {stats.map((stat, i) => (
-              <div key={stat.label} className="reveal" style={{ transitionDelay: `${i * 130}ms` }}>
+              <div key={stat.label} className="reveal h-full" style={{ transitionDelay: `${i * 130}ms` }}>
+                {/* h-full + flex centring: every slab takes the row's height,
+                    so a label that wraps on a narrow screen can't make one
+                    tile taller than the rest. */}
                 <div
-                  className={`-skew-x-[9deg] rounded-[1.6rem_0.4rem_1.6rem_0.4rem] px-6 py-10 sm:py-14 ${statSlabs[i]}`}
+                  className={`flex h-full -skew-x-[9deg] items-center justify-center rounded-[1.6rem_0.4rem_1.6rem_0.4rem] px-6 py-10 sm:py-14 ${statSlabs[i]}`}
                 >
                   <div className="skew-x-[9deg] text-center">
                     <div className="font-display text-[clamp(3.6rem,7vw,6.5rem)] font-black italic leading-[0.85]">
-                      <CountUp value={stat.value} />
+                      <CountUp value={stat.value} from={stat.from} />
                     </div>
                     <div className="mt-4 font-sans text-[11px] font-extrabold uppercase tracking-[0.2em] sm:text-xs">
                       {stat.label}

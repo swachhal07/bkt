@@ -109,7 +109,7 @@ const specs = [
   { label: 'Response time', value: '< 1 business day' },
   { label: 'Hours', value: 'Sun–Fri · 09–18' },
   { label: 'Location', value: ADDRESS },
-  { label: 'Dispatch', value: 'Nationwide · 48h' },
+  { label: 'Dealers', value: 'All 7 provinces' },
 ]
 
 /* Visiting facts for the closing site plan. */
