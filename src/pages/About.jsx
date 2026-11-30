@@ -7,7 +7,8 @@ import tyreDetail from '../assets/tyre-detail.webp' // BKT sidewall close-up
 import tractorField from '../assets/tractor-field.webp' // John Deere on BKT Flotation 648
 import bktTruck from '../assets/bkt-truck.webp' // BKT display truck
 import bktLogo from '../assets/logo-solid.png' // BKT lockup, dark tagline
-import dugarLogoHd from '../assets/dugar-logo-hd.png' // 1899px, from mvdugar.com/dugar.svg
+import dugarLogoHd from '../assets/dugar-logo-hd.png' // 800px circle mark, cut from the client's 2026-11 logo
+import dugarWordmark from '../assets/dugar-wordmark.png' // the logo's "MV Dugar Group" line
 
 /* ────────────────────────────────────────────────────────────────────
    ABOUT — redesigned to sit in the same world as Home rather than in a
@@ -297,9 +298,14 @@ const GroupDiscs = () => {
           Part of the <span className="text-brand">MV Dugar Group.</span>
         </h2>
         <div className="reveal mt-16 flex items-center justify-center gap-4 sm:gap-10">
-          <Disc id="mv" active={active} setActive={setActive} className="shadow-[0_30px_60px_-25px_rgba(0,0,0,0.9)]">
-            <img src={dugarLogoHd} alt="MV Dugar Group" className="h-full w-full rounded-full" />
-          </Disc>
+          {/* The logo's name line sits under the seal, as in the client's
+              lockup; absolutely placed so both discs stay level. */}
+          <div className="relative">
+            <Disc id="mv" active={active} setActive={setActive} className="shadow-[0_30px_60px_-25px_rgba(0,0,0,0.9)]">
+              <img src={dugarLogoHd} alt="MV Dugar Group" className="h-full w-full rounded-full" />
+            </Disc>
+            <img src={dugarWordmark} alt="" aria-hidden="true" className="pointer-events-none absolute left-1/2 top-full mt-4 w-[88%] -translate-x-1/2 sm:mt-6" />
+          </div>
           <span aria-hidden="true" className={`font-wide text-3xl font-extrabold transition-colors duration-500 sm:text-5xl ${active ? 'text-brand-glow' : 'text-white/25'}`}>
             ×
           </span>
@@ -308,7 +314,7 @@ const GroupDiscs = () => {
           </Disc>
         </div>
         {/* Caption swaps with the hovered mark */}
-        <div className="relative mx-auto mt-14 h-28 max-w-[52ch] sm:h-20">
+        <div className="relative mx-auto mt-20 h-28 max-w-[52ch] sm:mt-24 sm:h-20">
           {Object.entries(discCopy).map(([k, t]) => (
             <p
               key={k}

@@ -1,10 +1,12 @@
-/* Load the content the site ships with — every tyre, the leadership team and
-   the blog posts — into MongoDB.
+/* Load the content the site ships with — every tyre, the leadership team,
+   the blog posts and the client-supplied dealer list — into MongoDB.
 
      npm run seed             add anything not already in the database
      npm run seed -- --reset  replace products, team and posts with the
                               bundled copies (dealers, applications and
                               admin logins are never touched)
+   Dealers are only ever added (matched by business name), never replaced,
+   so edits made in /admin survive a re-run.
      npm run seed -- --no-images   skip Cloudinary even if it is configured
 
    The data is read straight from the site's own src/data files through Vite
@@ -19,6 +21,7 @@ import { connectDb, disconnectDb } from '../src/db.js'
 import Product from '../src/models/Product.js'
 import TeamMember from '../src/models/TeamMember.js'
 import Post from '../src/models/Post.js'
+import Dealer from '../src/models/Dealer.js'
 import { slugify } from '../src/models/shared.js'
 import { cloudinaryReady, uploadImage } from '../src/lib/cloudinary.js'
 
@@ -39,10 +42,11 @@ const vite = await createServer({
   optimizeDeps: { noDiscovery: true, include: [] },
 })
 const load = (p) => vite.ssrLoadModule(p)
-const [{ products }, { posts }, { board, management }] = await Promise.all([
+const [{ products }, { posts }, { board, management }, { DEALERS }] = await Promise.all([
   load('/src/data/products.js'),
   load('/src/data/posts.js'),
   load('/src/data/team.js'),
+  load('/src/data/dealers.js'),
 ])
 await vite.close()
 
@@ -158,6 +162,28 @@ for (const p of posts) {
   added++
 }
 console.log(`  posts: ${added} added, ${havePosts.size} already there`)
+
+/* Dealers. The list gives one "place" string ("Link Road, Birgunj, Parsa");
+   the last part is the district (stored as address), the rest the town, so
+   the Contact page rebuilds the same "place" from city + address. */
+const nameKey = (n = '') => n.toLowerCase().replace(/[^a-z0-9]/g, '')
+const haveDealers = new Set((await Dealer.find({}, 'businessName')).map((d) => nameKey(d.businessName)))
+added = 0
+for (const d of DEALERS) {
+  if (haveDealers.has(nameKey(d.name))) continue
+  const parts = d.place.split(',').map((x) => x.trim()).filter(Boolean)
+  await Dealer.create({
+    businessName: d.name,
+    phone: d.phone || '',
+    province: d.province,
+    city: parts.length > 1 ? parts.slice(0, -1).join(', ') : parts[0] || '',
+    address: parts.length > 1 ? parts[parts.length - 1] : '',
+    location: d.lat != null && d.lng != null ? { lat: d.lat, lng: d.lng } : null,
+    active: true,
+  })
+  added++
+}
+console.log(`  dealers: ${added} added, ${haveDealers.size} already there`)
 
 await disconnectDb()
 console.log('Done.')

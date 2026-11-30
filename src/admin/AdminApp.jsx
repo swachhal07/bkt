@@ -106,7 +106,7 @@ function Login() {
         <div aria-hidden="true" className="absolute inset-0 bg-gradient-to-t from-carbon via-carbon/70 to-carbon/40" />
 
         <div className="relative flex items-center gap-4">
-          <img src={dugarLogo} alt="MV Dugar Group" className="h-10 w-auto sm:h-12" />
+          <img src={dugarLogo} alt="MV Dugar Group" className="h-14 w-auto sm:h-16" />
           <span aria-hidden="true" className="h-8 w-px bg-white/30" />
           <img src={logo} alt="BKT Tyres" className="h-10 w-auto sm:h-12" />
         </div>
@@ -232,7 +232,7 @@ function Sidebar({ newApps, onNavigate }) {
   return (
     <div className="flex h-full flex-col">
       <Link to="/admin" onClick={onNavigate} className="flex items-center gap-3 px-6 pb-6 pt-7">
-        <img src={dugarLogo} alt="MV Dugar Group" className="h-9 w-auto" />
+        <img src={dugarLogo} alt="MV Dugar Group" className="h-12 w-auto" />
         <span aria-hidden="true" className="h-7 w-px bg-white/20" />
         <img src={logo} alt="BKT Tyres" className="h-9 w-auto" />
       </Link>

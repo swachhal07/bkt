@@ -2,7 +2,7 @@ import { useEffect, useRef, useState } from 'react'
 import { Link } from 'react-router-dom'
 
 import bktLogo from '../assets/logo-solid.png'
-import mvLogo from '../assets/dugar-logo-hd.png' // 1899px, from mvdugar.com/dugar.svg
+import mvLogo from '../assets/dugar-logo-hd.png' // 800px circle mark, cut from the client's 2026-11 logo
 
 /* ────────────────────────────────────────────────────────────────────
    GROUP LAB · round 5 — four candidates for About's MV Dugar fold, at

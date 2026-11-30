@@ -156,10 +156,9 @@ const blankForm = (tyre = '', size = '') => ({
 export default function Contact() {
   const [params] = useSearchParams()
 
-  /* Dealers for the map and list: the client-supplied list in data/dealers.js,
-     plus any added in /admin with a pinned location. An admin dealer with the
-     same name as a listed one replaces it, so pins can be corrected there.
-     The API copy may still be loading (null) or unavailable ([]). */
+  /* Dealers for the map and list (see the note in the memo below). The API
+     copy may still be loading (null) or unavailable ([]). Dealers without a
+     pin are listed but not on the map. */
   const [apiDealers, setApiDealers] = useState(apiEnabled ? null : [])
   useEffect(() => {
     if (!apiEnabled) return
@@ -170,20 +169,20 @@ export default function Contact() {
     return () => ctrl.abort()
   }, [])
   const dealers = useMemo(() => {
-    const fromApi = (apiDealers || [])
-      .filter((d) => d.location)
-      .map((d) => ({
-        id: d.id,
-        name: d.businessName,
-        place: [d.city, d.address].filter(Boolean).join(', '),
-        province: d.province,
-        phone: d.phone,
-        lat: d.location.lat,
-        lng: d.location.lng,
-      }))
-    const key = (n = '') => n.toLowerCase().replace(/[^a-z0-9]/g, '')
-    const taken = new Set(fromApi.map((d) => key(d.name)))
-    return [...DEALERS.filter((d) => !taken.has(key(d.name))), ...fromApi]
+    /* Once the database has dealers (seeded from data/dealers.js, then kept
+       in /admin) it is the one source: edits, deactivations and deletions
+       made in the admin show here. The bundled list is the fallback for when
+       the API is off, unreachable or still empty. */
+    if (!apiDealers?.length) return DEALERS
+    return apiDealers.map((d) => ({
+      id: d.id,
+      name: d.businessName,
+      place: [d.city, d.address].filter(Boolean).join(', ') || d.province || '',
+      province: d.province,
+      phone: d.phone,
+      lat: d.location?.lat ?? null,
+      lng: d.location?.lng ?? null,
+    }))
   }, [apiDealers])
   const dealersByProvince = useMemo(() => {
     const groups = new Map(PROVINCES.map((p) => [p, []]))
@@ -197,7 +196,7 @@ export default function Contact() {
   }, [dealers])
   const mapMarkers = useMemo(
     () =>
-      dealers.map((d) => ({
+      dealers.filter((d) => d.lat != null && d.lng != null).map((d) => ({
         id: d.id,
         kind: 'dealer',
         lat: d.lat,

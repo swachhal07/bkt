@@ -119,7 +119,7 @@ export default function Navbar() {
           <img
             src={dugarLogo}
             alt="MV Dugar Group"
-            className={`h-12 w-auto transition-[filter] duration-300 sm:h-14 ${
+            className={`h-14 w-auto transition-[filter] duration-300 sm:h-16 ${
               transparent ? '[filter:drop-shadow(0_1px_3px_rgba(0,0,0,0.55))]' : ''
             }`}
           />

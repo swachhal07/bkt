@@ -121,7 +121,7 @@ export default function Footer() {
                 <img src={bktLogo} alt="BKT Tyres" className="h-12 w-auto sm:h-14" />
               </Link>
               <span className="h-9 w-px bg-white/20" aria-hidden="true" />
-              <img src={dugarLogo} alt="MV Dugar Group" className="h-11 w-auto sm:h-12" />
+              <img src={dugarLogo} alt="MV Dugar Group" className="h-16 w-auto sm:h-20" />
             </div>
 
             {/* Socials, under the marks: round buttons that fill brand green
@@ -262,7 +262,15 @@ export default function Footer() {
           </div>
 
           <p className="order-3">
-            Developed by <span className="text-brand-glow">Swachhal Lamsal</span>
+            Developed by{' '}
+            <a
+              href="https://swachhalportfolio.vercel.app/"
+              target="_blank"
+              rel="noopener noreferrer"
+              className="text-brand-glow underline decoration-brand-glow/0 underline-offset-4 transition-colors hover:decoration-brand-glow"
+            >
+              Swachhal Lamsal
+            </a>
           </p>
         </div>
       </div>
