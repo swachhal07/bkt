@@ -1,18 +1,17 @@
 import { useEffect, useMemo, useRef, useState } from 'react'
-import { Link, useSearchParams } from 'react-router-dom'
+import { useSearchParams } from 'react-router-dom'
 import TreadKicker from '../components/TreadKicker'
 import LeafletMap, { MapPin } from '../components/map/LeafletMap'
+import { DEALERS, PROVINCES } from '../data/dealers'
 import { api, apiEnabled } from '../lib/api'
-import tyreDetail from '../assets/tyre-detail.webp'
-import bktTruck from '../assets/bkt-truck.webp'
-import tractorField from '../assets/tractor-field.webp'
+import { mailEnabled, sendMail } from '../lib/web3forms'
 import sectorOtr from '../assets/sector-otr.webp'
 
 /* Contact details from the BKT Tire Nepal Distributor Facebook page
    (facebook.com/bkttirenepal), kept in step with the footer. The phones shown
-   are the two sales lines. The enquiry form composes a
-   mailto to EMAIL; wire `handleSubmit` to a real form endpoint (Formspree /
-   server route) when ready. */
+   are the two sales lines. The enquiry form emails the team through Web3Forms
+   (src/lib/web3forms.js); without VITE_WEB3FORMS_KEY it falls back to a
+   mailto to EMAIL. */
 const PHONES = [
   { display: '9802780690', href: '+9779802780690' },
   { display: '9802952894', href: '+9779802952894' },
@@ -28,19 +27,10 @@ const ADDRESS = 'Balaju Industrial District, Kathmandu'
    destination, so Google routes from wherever the visitor actually is. */
 const SHOWROOM = { lat: 27.7300363, lng: 85.3020595 }
 const SHOWROOM_LAT_LNG = `${SHOWROOM.lat},${SHOWROOM.lng}`
+const COORDS = '27.7300° N · 85.3021° E'
+const MAP_EMBED = `https://maps.google.com/maps?q=${SHOWROOM_LAT_LNG}&z=16&output=embed`
 const DIRECTIONS_HREF = `https://www.google.com/maps/dir/?api=1&destination=${SHOWROOM_LAT_LNG}`
 const directionsTo = ({ lat, lng }) => `https://www.google.com/maps/dir/?api=1&destination=${lat},${lng}`
-
-/* The office pin, always on the map. Dealer pins come from the API (added in
-   /admin → Dealers). */
-const HQ_MARKER = {
-  id: 'hq',
-  kind: 'hq',
-  ...SHOWROOM,
-  title: 'BKT Tyres Nepal',
-  lines: [ADDRESS, 'Sun–Fri · 09:00–18:00'],
-  href: DIRECTIONS_HREF,
-}
 
 
 /* ── Inline icon set ── */
@@ -129,36 +119,6 @@ const visitFacts = [
   { label: 'Sales', value: PHONE_DISPLAY, note: 'Call either line' },
 ]
 
-/* Closing wayfinding. Each blurb is drawn from the destination page's own
-   opening copy, so a visitor who came to Contact by mistake is routed by an
-   honest description rather than a slogan. */
-const destinations = [
-  {
-    to: '/products',
-    kicker: 'The range',
-    title: 'Our tyres',
-    desc: 'Farm, site and road patterns — a tyre for every vehicle and every road.',
-    img: tyreDetail,
-    alt: 'Close detail of a BKT tyre tread',
-  },
-  {
-    to: '/about',
-    kicker: 'The company',
-    title: 'Who we are',
-    desc: 'Two decades of quality manufacturing, hard testing and honest service.',
-    img: bktTruck,
-    alt: 'A truck running on BKT tyres',
-  },
-  {
-    to: '/blog',
-    kicker: 'From the field',
-    title: 'News & advice',
-    desc: 'Guides and product news from the farm, the site and the road.',
-    img: tractorField,
-    alt: 'A tractor working a field on BKT agricultural tyres',
-  },
-]
-
 const enquiryTypes = [
   'General enquiry',
   'Request a quote',
@@ -196,39 +156,137 @@ const blankForm = (tyre = '', size = '') => ({
 export default function Contact() {
   const [params] = useSearchParams()
 
-  /* Dealers for the map and list. null = still loading; [] = none (or the API
-     isn't connected), in which case the map shows the office alone. */
-  const [dealers, setDealers] = useState(apiEnabled ? null : [])
+  /* Dealers for the map and list: the client-supplied list in data/dealers.js,
+     plus any added in /admin with a pinned location. An admin dealer with the
+     same name as a listed one replaces it, so pins can be corrected there.
+     The API copy may still be loading (null) or unavailable ([]). */
+  const [apiDealers, setApiDealers] = useState(apiEnabled ? null : [])
   useEffect(() => {
     if (!apiEnabled) return
     const ctrl = new AbortController()
     api('/api/dealers', { signal: ctrl.signal })
-      .then(setDealers)
-      .catch((err) => err.name !== 'AbortError' && setDealers([]))
+      .then(setApiDealers)
+      .catch((err) => err.name !== 'AbortError' && setApiDealers([]))
     return () => ctrl.abort()
   }, [])
-  const pinnedDealers = useMemo(() => (dealers || []).filter((d) => d.location), [dealers])
-  const mapMarkers = useMemo(
-    () => [
-      HQ_MARKER,
-      ...pinnedDealers.map((d) => ({
+  const dealers = useMemo(() => {
+    const fromApi = (apiDealers || [])
+      .filter((d) => d.location)
+      .map((d) => ({
         id: d.id,
-        kind: 'dealer',
+        name: d.businessName,
+        place: [d.city, d.address].filter(Boolean).join(', '),
+        province: d.province,
+        phone: d.phone,
         lat: d.location.lat,
         lng: d.location.lng,
-        title: d.businessName,
-        lines: [[d.city, d.province].filter(Boolean).join(', '), d.address],
+      }))
+    const key = (n = '') => n.toLowerCase().replace(/[^a-z0-9]/g, '')
+    const taken = new Set(fromApi.map((d) => key(d.name)))
+    return [...DEALERS.filter((d) => !taken.has(key(d.name))), ...fromApi]
+  }, [apiDealers])
+  const dealersByProvince = useMemo(() => {
+    const groups = new Map(PROVINCES.map((p) => [p, []]))
+    for (const d of dealers) {
+      const p = PROVINCES.find((x) => d.province?.toLowerCase().startsWith(x.toLowerCase())) || 'Other'
+      if (!groups.has(p)) groups.set(p, [])
+      groups.get(p).push(d)
+    }
+    for (const list of groups.values()) list.sort((a, b) => a.name.localeCompare(b.name))
+    return [...groups].filter(([, list]) => list.length)
+  }, [dealers])
+  const mapMarkers = useMemo(
+    () =>
+      dealers.map((d) => ({
+        id: d.id,
+        kind: 'dealer',
+        lat: d.lat,
+        lng: d.lng,
+        title: d.name,
+        lines: [d.place, d.province && `${d.province} Province`],
         phone: d.phone,
-        href: directionsTo(d.location),
+        href: directionsTo(d),
       })),
-    ],
-    [pinnedDealers],
+    [dealers],
   )
+  /* A dealer picked from the list: the map flies to its pin and the row stays
+     marked. `nonce` lets the same dealer be picked again after its popup closes.
+     The list sits under the map, so bring the map fully into view first. */
+  const [focus, setFocus] = useState({ id: null, nonce: 0 })
+  const networkMapRef = useRef(null)
+  /* Back to the whole country: from the map's "Show all dealers" button, or
+     by clicking the picked dealer's card again. Closing a pin's popup
+     unpicks its card too. */
+  const [resetNonce, setResetNonce] = useState(0)
+  const clearFocus = () => setFocus((f) => ({ id: null, nonce: f.nonce }))
+  const onPopupClose = (id) => setFocus((f) => (f.id === id ? { id: null, nonce: f.nonce } : f))
+  const showDealer = (id) => {
+    if (focus.id === id) {
+      clearFocus()
+      setResetNonce((n) => n + 1)
+      return
+    }
+    setFocus((f) => ({ id, nonce: f.nonce + 1 }))
+    const box = networkMapRef.current?.getBoundingClientRect()
+    if (box && (box.top < 64 || box.bottom > window.innerHeight)) {
+      networkMapRef.current.scrollIntoView({ behavior: 'smooth', block: 'center' })
+    }
+  }
+  /* Directory: one province at a time, or all. Each card leads with the town,
+     drawn from the dealer's address ("Damak-9, Jhapa" → Damak · Jhapa). */
+  const [province, setProvince] = useState('All')
+  const directory = useMemo(
+    () =>
+      dealersByProvince
+        .filter(([p]) => province === 'All' || p === province)
+        .flatMap(([p, list]) =>
+          list.map((d) => {
+            const parts = d.place.split(',').map((s) => s.trim())
+            const town = (parts.length > 2 ? parts[parts.length - 2] : parts[0])
+              .replace(/-\d+$/, '')
+              .replace(/\s+(Rural\s+)?Municipality$/i, '')
+            const district = parts.length > 1 ? parts[parts.length - 1] : ''
+            return { ...d, town, region: [district, p !== 'Other' && `${p} Province`].filter(Boolean).join(', ') }
+          }),
+        ),
+    [dealersByProvince, province],
+  )
+  /* The card grid plays its entrance once it scrolls into view. Its own
+     observer (the page's .reveal one only sees elements present at mount, and
+     the grid remounts on every filter change). Failsafe: if the observer never
+     reports at all (some embedded webviews), show the cards anyway. */
+  const dealerGridRef = useRef(null)
+  const [gridSeen, setGridSeen] = useState(false)
+  useEffect(() => {
+    if (gridSeen) return
+    const el = dealerGridRef.current
+    if (!el || !('IntersectionObserver' in window)) return setGridSeen(true)
+    let fired = false
+    const io = new IntersectionObserver(
+      ([entry]) => {
+        fired = true
+        if (entry.isIntersecting) setGridSeen(true)
+      },
+      { threshold: 0.08, rootMargin: '0px 0px -10% 0px' },
+    )
+    io.observe(el)
+    const t = setTimeout(() => !fired && setGridSeen(true), 2500)
+    return () => {
+      io.disconnect()
+      clearTimeout(t)
+    }
+  }, [gridSeen])
   const [form, setForm] = useState(() => blankForm(params.get('tyre') ?? '', params.get('size') ?? ''))
   const required = requiredFor(form)
   const prefilled = !!(params.get('tyre') || params.get('size'))
   const [errors, setErrors] = useState({})
   const [submitted, setSubmitted] = useState(false)
+  const [sending, setSending] = useState(false)
+  const [sendError, setSendError] = useState('')
+  const [sentBy, setSentBy] = useState('online')
+  /* Hidden field real visitors never see or fill; Web3Forms drops any
+     submission where it is set. */
+  const [honeypot, setHoneypot] = useState('')
   const successRef = useRef(null)
 
   /* Reveal-on-scroll. Content must never stay hidden — if IntersectionObserver
@@ -286,8 +344,11 @@ export default function Contact() {
     return next
   }
 
-  const handleSubmit = (e) => {
+  /* Sent straight to the inbox through Web3Forms when the key is set;
+     otherwise the visitor's email app opens with the enquiry written out. */
+  const handleSubmit = async (e) => {
     e.preventDefault()
+    if (sending) return
     const next = validate()
     setErrors(next)
     if (Object.keys(next).length > 0) {
@@ -311,8 +372,40 @@ export default function Contact() {
     ]
       .filter(Boolean)
       .join('\n')
-    window.location.href = `mailto:${EMAIL}?subject=${encodeURIComponent(subject)}&body=${encodeURIComponent(body)}`
 
+    setSendError('')
+    if (mailEnabled) {
+      setSending(true)
+      try {
+        await sendMail({
+          subject,
+          fromName: `BKT website — ${form.name.trim()}`,
+          replyTo: form.email.trim(),
+          botcheck: honeypot,
+          fields: {
+            Name: form.name.trim(),
+            Email: form.email.trim(),
+            Phone: form.phone.trim(),
+            'Enquiry type': form.type,
+            Tyre: form.tyre.trim(),
+            Size: form.size.trim(),
+            Quantity: form.quantity.trim(),
+            Message: form.message.trim(),
+          },
+        })
+        setSentBy('online')
+        setSubmitted(true)
+        requestAnimationFrame(() => successRef.current?.focus())
+      } catch (err) {
+        setSendError(err.message)
+      } finally {
+        setSending(false)
+      }
+      return
+    }
+
+    window.location.href = `mailto:${EMAIL}?subject=${encodeURIComponent(subject)}&body=${encodeURIComponent(body)}`
+    setSentBy('email')
     setSubmitted(true)
     requestAnimationFrame(() => successRef.current?.focus())
   }
@@ -484,7 +577,7 @@ export default function Contact() {
               {/* ── Form ── */}
               <div className="lg:col-span-7 lg:py-2">
                 {submitted ? (
-                  <div ref={successRef} tabIndex={-1} className="flex h-full flex-col justify-center outline-none">
+                  <div ref={successRef} tabIndex={-1} className="flex h-full flex-col items-center justify-center text-center outline-none">
                     <div className="anim-stamp w-fit border-[3px] border-brand px-7 py-3.5">
                       <span className="font-wide block text-3xl font-extrabold uppercase leading-none tracking-wide text-brand sm:text-4xl">
                         Received
@@ -494,20 +587,29 @@ export default function Contact() {
                       </span>
                     </div>
 
-                    <p className="mt-8 max-w-md font-sans text-base leading-relaxed text-ash">
-                      Your email app should have opened with the message ready to
-                      send. If nothing happened, write to{' '}
-                      <a href={`mailto:${EMAIL}`} className="font-semibold text-brand underline decoration-brand/30 underline-offset-4 hover:decoration-brand">
-                        {EMAIL}
-                      </a>{' '}
-                      and we&rsquo;ll pick it up from there.
-                    </p>
+                    {sentBy === 'online' ? (
+                      <p className="mt-8 max-w-md font-sans text-base leading-relaxed text-ash">
+                        Thanks, {form.name.trim().split(/\s+/)[0]} &mdash; your enquiry is with
+                        our team. We usually reply within one business day, to{' '}
+                        <span className="font-semibold text-ink">{form.email.trim()}</span>.
+                      </p>
+                    ) : (
+                      <p className="mt-8 max-w-md font-sans text-base leading-relaxed text-ash">
+                        Your email app should have opened with the message ready to
+                        send. If nothing happened, write to{' '}
+                        <a href={`mailto:${EMAIL}`} className="font-semibold text-brand underline decoration-brand/30 underline-offset-4 hover:decoration-brand">
+                          {EMAIL}
+                        </a>{' '}
+                        and we&rsquo;ll pick it up from there.
+                      </p>
+                    )}
 
                     <button
                       type="button"
                       onClick={() => {
                         setSubmitted(false)
                         setErrors({})
+                        setSendError('')
                         setForm(blankForm())
                       }}
                       className="group mt-8 inline-flex w-fit items-center gap-3 border-b-2 border-ink/15 pb-1.5 font-sans text-sm font-bold text-ink transition-colors hover:border-brand hover:text-brand"
@@ -657,13 +759,39 @@ export default function Contact() {
 
                     {/* Send — dark bar, green wipes in on hover (site button
                         grammar), with a plain count of what's still missing. */}
+                    {/* Honeypot — off-screen and skipped by keyboard and screen
+                        readers; only bots fill it in. */}
+                    <div aria-hidden="true" className="absolute -left-[9999px] h-px w-px overflow-hidden">
+                      <label>
+                        Website
+                        <input type="text" tabIndex={-1} autoComplete="off" value={honeypot} onChange={(e) => setHoneypot(e.target.value)} />
+                      </label>
+                    </div>
+
+                    {sendError && (
+                      <p role="alert" className="mt-6 rounded-xl border border-rust/30 bg-rust/5 px-4 py-3 font-sans text-sm text-rust">
+                        {sendError}{' '}
+                        You can also call{' '}
+                        <a href={`tel:${PHONES[0].href}`} className="font-semibold underline underline-offset-4">
+                          {PHONES[0].display}
+                        </a>{' '}
+                        or write to{' '}
+                        <a href={`mailto:${EMAIL}`} className="font-semibold underline underline-offset-4">
+                          {EMAIL}
+                        </a>
+                        .
+                      </p>
+                    )}
+
                     <button
                       type="submit"
-                      className="group relative mt-10 flex w-full items-center justify-between overflow-hidden rounded-xl bg-ink px-6 py-5 focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-brand sm:px-8"
+                      disabled={sending}
+                      aria-busy={sending}
+                      className="group relative mt-10 flex w-full items-center justify-between overflow-hidden rounded-xl bg-ink px-6 py-5 focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-brand disabled:cursor-wait disabled:opacity-80 sm:px-8"
                     >
                       <span aria-hidden="true" className="absolute inset-0 origin-left scale-x-0 bg-brand transition-transform duration-500 ease-out group-hover:scale-x-100" />
                       <span className="font-display relative text-2xl font-bold uppercase tracking-wide text-white sm:text-3xl">
-                        Send enquiry
+                        {sending ? 'Sending…' : 'Send enquiry'}
                       </span>
                       <span className="relative flex items-center gap-4">
                         <span className="hidden font-sans text-sm text-white/55 sm:block">
@@ -676,8 +804,8 @@ export default function Contact() {
                     </button>
 
                     <p className="mt-4 font-sans text-sm leading-relaxed text-ash">
-                      Opens your email app with everything filled in. Usually answered
-                      within one business day — and your details go nowhere else.
+                      {mailEnabled ? 'Goes straight to our sales team.' : 'Opens your email app with everything filled in.'}{' '}
+                      Usually answered within one business day — and your details go nowhere else.
                     </p>
                   </form>
                 )}
@@ -709,12 +837,11 @@ export default function Contact() {
               {/* Centred while stacked over the map; left-aligned beside it from lg. */}
               <TreadKicker onDark className="lg:justify-start">Visit us</TreadKicker>
               <h2 className="font-wide mt-6 min-w-0 text-center lg:text-left text-[clamp(2.25rem,4.5vw,3.75rem)] font-extrabold uppercase leading-[0.95] tracking-tight text-white [overflow-wrap:anywhere]">
-                Find us <span className="text-brand">near you</span>
+                Find the <span className="text-brand">office</span>
               </h2>
 
               <p className="mx-auto mt-7 max-w-lg text-center font-sans text-base leading-relaxed text-white/65 sm:text-lg lg:mx-0 lg:text-left">
-                Our office is at Balaju Industrial District, Kathmandu, and our authorized
-                dealers are pinned on the map. Bring the tyre size
+                We&rsquo;re at Balaju Industrial District, Kathmandu. Bring the tyre size
                 &mdash; or a photo of the sidewall &mdash; and we&rsquo;ll match it
                 against stock while you wait.
               </p>
@@ -772,118 +899,140 @@ export default function Contact() {
                 to sit here is what turned the map olive and inverted every label.
                 A light plate inside a hairline frame reads as a mounted map on the
                 dark section, rather than as a widget dropped in. */}
-            <figure id="dealer-map" className="m-0 min-w-0 scroll-mt-28">
-              <LeafletMap
-                markers={mapMarkers}
-                label={`Map of the BKT Tyres office in ${ADDRESS} and authorized dealers across Nepal`}
-                className="aspect-[4/3] w-full rounded-[1.2rem] ring-1 ring-white/15 sm:aspect-[3/2]"
-              />
+            <figure className="m-0 min-w-0">
+              <div className="relative aspect-[4/3] w-full border border-white/15 bg-steel sm:aspect-[3/2]">
+                <iframe
+                  title={`Map showing the BKT Tyres office in ${ADDRESS}`}
+                  src={MAP_EMBED}
+                  className="absolute inset-0 block h-full w-full border-0"
+                  loading="lazy"
+                  referrerPolicy="no-referrer-when-downgrade"
+                  allowFullScreen
+                />
+              </div>
 
-              {/* Legend: the same pins as on the map, as two labelled chips. */}
-              <figcaption className="mt-4 flex flex-wrap items-center gap-2">
-                <span className="inline-flex items-center gap-2.5 rounded-full bg-white/[0.06] py-1.5 pl-2.5 pr-3.5 ring-1 ring-white/10">
-                  <MapPin kind="hq" />
-                  <span className="font-sans text-sm font-semibold text-white">Head office</span>
-                  <span className="font-sans text-xs text-white/45">Balaju, Kathmandu</span>
+              <figcaption className="mt-5 flex flex-wrap items-center justify-between gap-x-7 gap-y-2 border-t border-white/12 pt-4 font-mono text-[10px] uppercase tracking-[0.18em] text-white/40">
+                <span className="flex items-center gap-2.5">
+                  <span aria-hidden="true" className="h-2 w-2 shrink-0 rounded-full bg-brand-glow" />
+                  Pin marks the office
                 </span>
-                <span className="inline-flex items-center gap-2.5 rounded-full bg-white/[0.06] py-1.5 pl-2.5 pr-3.5 ring-1 ring-white/10">
-                  <MapPin kind="dealer" />
-                  <span className="font-sans text-sm font-semibold text-white">Authorized dealers</span>
-                  <span className="rounded-full bg-brand px-2 py-0.5 font-sans text-[11px] font-bold tabular-nums text-white">{pinnedDealers.length}</span>
-                </span>
+                <span className="text-white/25">{COORDS}</span>
               </figcaption>
             </figure>
           </div>
         </div>
       </section>
 
-      {/* ══ ELSEWHERE ════════════════════════════════════════════════ */}
-      {/* Closing plate — an outward door, not another pitch. Someone who reaches
-          the end of a contact page without writing anything wanted a different
-          page; this hands them three, with photography rather than more ruled
-          type. Deliberately no reveal animation: the page already orchestrates
-          two, and a third would mean nothing ever settles. */}
-      <section className="relative overflow-hidden bg-fog">
-        {/* Faint drafting rule — a wash, not a pattern. Keeps the light plate
-            from reading as flat card stock after the carbon map above. */}
-        <span
-          aria-hidden="true"
-          className="pointer-events-none absolute inset-0"
-          style={{
-            backgroundImage:
-              'linear-gradient(to right, rgba(22,24,28,0.05) 1px, transparent 1px)',
-            backgroundSize: '4.5rem 100%',
-          }}
-        />
-
-        <div className="relative mx-auto max-w-[100rem] px-4 py-24 sm:px-6 lg:px-10 lg:py-32">
-          {/* Head sits on the baseline of the row it introduces: label and
-              headline left, the count right, one hairline under both. */}
+      {/* ══ DEALER NETWORK ═══════════════════════════════════════════ */}
+      {/* The whole country on one map, then a printed-directory style list
+          under it: province on the left, its dealers ruled off on the right.
+          Plain white ground — no drafting lines. */}
+      <section id="dealer-network" className="scroll-mt-28 bg-white">
+        <div className="mx-auto max-w-[100rem] px-4 py-24 sm:px-6 lg:px-10 lg:py-32">
           {/* Below lg: a centred stack. From lg: headline left, note right. */}
           <div className="flex flex-col items-center gap-x-10 gap-y-6 border-b border-ink/20 pb-7 text-center lg:flex-row lg:items-end lg:justify-between lg:text-left">
             <div className="min-w-0">
-              <TreadKicker className="lg:justify-start">Elsewhere on the site</TreadKicker>
+              <TreadKicker className="lg:justify-start">Dealer network</TreadKicker>
               <h2 className="font-wide mt-6 min-w-0 text-[clamp(2rem,5vw,4.5rem)] font-extrabold uppercase leading-[0.92] tracking-tight text-ink [overflow-wrap:anywhere]">
-                Not what you
-                <br />
-                came here for?
+                BKT across <span className="text-brand">Nepal</span>
               </h2>
             </div>
             <p className="max-w-xs font-sans text-base leading-relaxed text-ash">
-              Three doors out of this page. The desk stays open either way.
+              {dealers.length} authorized dealers in all seven provinces. Tap a
+              pin to find one on the map.
             </p>
           </div>
 
-          {/* Cards. All three share one top line and one size, so photos,
-              labels and titles sit level across the row. */}
-          <ul className="mt-16 grid list-none grid-cols-1 gap-x-8 gap-y-14 p-0 sm:grid-cols-2 lg:grid-cols-3">
-            {destinations.map(({ to, kicker, title, desc, img, alt }, i) => (
-              <li key={to}>
-                <Link
-                  to={to}
-                  className="group block focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-4 focus-visible:outline-brand"
+          <figure ref={networkMapRef} className="m-0 mt-16 min-w-0 scroll-mt-28">
+            <LeafletMap
+              fitNepal
+              markers={mapMarkers}
+              focusId={focus.id}
+              focusNonce={focus.nonce}
+              resetNonce={resetNonce}
+              onReset={clearFocus}
+              onPopupClose={onPopupClose}
+              label="Map of Nepal showing BKT Tyres authorized dealers"
+              className="aspect-[4/3] w-full rounded-[1.2rem] ring-1 ring-ink/15 sm:aspect-[2/1]"
+            />
+          </figure>
+
+          {/* ── Directory ── */}
+          <div role="tablist" aria-label="Filter dealers by province" className="mt-14 flex flex-wrap justify-center gap-2.5">
+            {['All', ...dealersByProvince.map(([p]) => p)].map((p) => {
+              const active = province === p
+              return (
+                <button
+                  key={p}
+                  type="button"
+                  role="tab"
+                  aria-selected={active}
+                  onClick={() => setProvince(p)}
+                  className={`rounded-md border bg-white px-5 py-2.5 font-sans text-xs font-bold uppercase tracking-[0.08em] transition-colors focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-brand ${
+                    active ? 'border-brand text-brand' : 'border-ink/12 text-ink/70 hover:border-ink/30 hover:text-ink'
+                  }`}
                 >
-                  {/* Plate: the image is inset inside a hairline frame, so the
-                      frame stays put while the photograph pushes in on hover. */}
-                  <div className="relative aspect-[4/5] w-full overflow-hidden border border-ink/15 bg-ink/5">
-                    <img
-                      src={img}
-                      alt={alt}
-                      loading="lazy"
-                      className="absolute inset-0 h-full w-full object-cover transition-transform duration-[900ms] ease-out will-change-transform group-hover:scale-[1.06]"
-                    />
-                    {/* Bottom scrim: carries the index number and keeps it legible
-                        over whatever part of the photograph sits behind it. */}
-                    <span
-                      aria-hidden="true"
-                      className="absolute inset-x-0 bottom-0 h-2/5 bg-gradient-to-t from-carbon/85 via-carbon/25 to-transparent"
-                    />
-                    <span className="absolute bottom-4 left-5 font-mono text-[11px] uppercase tracking-[0.24em] text-white/70">
-                      {String(i + 1).padStart(2, '0')} <span className="text-white/35">/ 03</span>
-                    </span>
-                    {/* Green wipe up from the base — the vertical cousin of the
-                        horizontal wipe on the page's buttons. */}
-                    <span
-                      aria-hidden="true"
-                      className="absolute inset-x-0 bottom-0 h-1 origin-bottom scale-y-0 bg-brand transition-transform duration-500 ease-out group-hover:scale-y-100"
-                    />
+                  {p}
+                </button>
+              )
+            })}
+          </div>
+
+          {/* key={province}: switching province remounts the cards, so the
+              staggered entrance plays again for the new set. */}
+          <ul
+            key={province}
+            ref={dealerGridRef}
+            className={`dealer-grid mt-10 grid list-none grid-cols-1 gap-5 p-0 sm:grid-cols-2 lg:grid-cols-3 ${gridSeen ? 'is-in' : ''}`}
+          >
+            {directory.map((d, i) => {
+              const active = focus.id === d.id
+              return (
+                <li
+                  key={d.id}
+                  style={{ '--i': i }}
+                  className={`dealer-card relative overflow-hidden rounded-2xl border border-ink/10 bg-white p-6 sm:p-7 ${active ? 'is-active' : ''}`}
+                >
+                  {/* One hover idea: a slanted brand-green panel sweeps in from
+                      the left (the site's button wipe) and the card's text turns
+                      white as it passes. The picked dealer stays filled. */}
+                  <span aria-hidden="true" className="dealer-wipe pointer-events-none absolute inset-y-0 -left-[12%] -right-[12%] bg-brand" />
+
+                  <div className="relative pr-14">
+                    <h3 className="dealer-ink font-wide text-xl font-extrabold uppercase leading-tight tracking-tight text-ink">
+                      {d.town}
+                    </h3>
+                    <p className="dealer-soft mt-1 font-sans text-sm text-ash">{d.region}</p>
                   </div>
 
-                  <span className="mt-6 block font-mono text-[10px] uppercase tracking-[0.24em] text-ash">
-                    {kicker}
-                  </span>
+                  {/* The whole card is the "show on map" button (stretched over it);
+                      the phone link sits above it on z-[2]. */}
+                  <button
+                    type="button"
+                    onClick={() => showDealer(d.id)}
+                    aria-label={active ? `Show all dealers on the map` : `Show ${d.name} on the map`}
+                    aria-pressed={active}
+                    className="absolute inset-0 z-[1] cursor-pointer rounded-2xl focus-visible:outline focus-visible:outline-2 focus-visible:-outline-offset-2 focus-visible:outline-brand"
+                  />
+                  {/* The map's own pin, small: white-edged, so it reads on the
+                      white card and on the green one alike. */}
+                  <MapPin size={26} className="dealer-pin absolute right-6 top-6 sm:right-7 sm:top-7" />
 
-                  <span className="font-wide mt-3 flex items-baseline gap-3 text-2xl font-extrabold uppercase leading-none tracking-tight text-ink transition-colors duration-300 group-hover:text-brand sm:text-[1.75rem]">
-                    {title}
-                    <Icon.arrow className="h-4 w-4 shrink-0 translate-y-[-0.1em] transition-transform duration-300 group-hover:translate-x-1.5" />
-                  </span>
-
-                  <span className="mt-4 block max-w-xs font-sans text-[15px] leading-relaxed text-ash">
-                    {desc}
-                  </span>
-                </Link>
-              </li>
-            ))}
+                  <p className="dealer-soft relative mt-4 font-sans text-sm text-ink/70">{d.name}</p>
+                  {d.phone && (
+                    <a
+                      href={`tel:${d.phone.replace(/[^\d+]/g, '')}`}
+                      className="dealer-ink relative z-[2] mt-3 inline-flex items-center gap-2.5 font-sans text-base font-bold tabular-nums text-ink underline decoration-transparent underline-offset-4 hover:decoration-current"
+                    >
+                      <span className="dealer-chip flex h-8 w-8 items-center justify-center rounded-full bg-ink/[0.05]">
+                        <Icon.phone className="h-4 w-4 shrink-0" />
+                      </span>
+                      {d.phone}
+                    </a>
+                  )}
+                </li>
+              )
+            })}
           </ul>
         </div>
       </section>

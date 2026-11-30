@@ -2,6 +2,7 @@ import { useEffect, useRef, useState } from 'react'
 import { Link } from 'react-router-dom'
 import TreadKicker from '../components/TreadKicker'
 import { api, apiEnabled } from '../lib/api'
+import { mailEnabled, sendMail } from '../lib/web3forms'
 import sectorOtr from '../assets/sector-otr.webp'
 import sectorAgri from '../assets/sector-agriculture.webp'
 
@@ -17,8 +18,10 @@ import sectorAgri from '../assets/sector-agriculture.webp'
    Margins, credit and territory terms are the client's to state, so the
    page promises a conversation about them rather than numbers.
 
-   The form composes a mailto, like Contact — wire `handleSubmit` to a real
-   endpoint when one exists. Phones and email match Contact and the footer.
+   The form saves the application for /admin (when the API is connected) and
+   emails it to the team through Web3Forms (when VITE_WEB3FORMS_KEY is set).
+   With neither, it falls back to a mailto. Phones and email match Contact
+   and the footer.
    ──────────────────────────────────────────────────────────────────── */
 
 const PHONES = [
@@ -300,9 +303,10 @@ export default function Dealer() {
     return next
   }
 
-  /* With the API connected the application is saved for review in /admin.
-     Without it (or if sending fails), the visitor's email app opens with
-     the application written out, as before. */
+  /* The application goes out every way that is set up: saved for review in
+     /admin when the API is connected, and emailed to the team through
+     Web3Forms when the key is set. It counts as sent if either succeeds.
+     With neither set up, the visitor's email app opens with it written out. */
   const handleSubmit = async (e) => {
     e.preventDefault()
     if (sending) return
@@ -313,27 +317,57 @@ export default function Dealer() {
       return
     }
     setSendError('')
-    if (apiEnabled) {
+    const subject = `Dealer application — ${form.name.trim()}, ${form.location} Province`
+    if (apiEnabled || mailEnabled) {
       setSending(true)
+      let saved = false
+      let mailed = false
+      let lastError = null
       try {
-        await api('/api/dealer-applications', {
-          method: 'POST',
-          body: { ...Object.fromEntries(REQUIRED.map((k) => [k, form[k].trim()])), website: honeypot },
-        })
-        setSentBy('online')
-        setSubmitted(true)
-        setTimeout(() => successRef.current?.focus(), 0)
-      } catch (err) {
-        if (err.fields && Object.keys(err.fields).length) {
-          setErrors(Object.fromEntries(Object.keys(err.fields).map((k) => [k, fields.find((f) => f.k === k)?.msg || err.fields[k]])))
+        if (apiEnabled) {
+          try {
+            await api('/api/dealer-applications', {
+              method: 'POST',
+              body: { ...Object.fromEntries(REQUIRED.map((k) => [k, form[k].trim()])), website: honeypot },
+            })
+            saved = true
+          } catch (err) {
+            /* A field the server rejected is the visitor's to fix — stop
+               here rather than email an application that wasn't accepted. */
+            if (err.fields && Object.keys(err.fields).length) {
+              setErrors(Object.fromEntries(Object.keys(err.fields).map((k) => [k, fields.find((f) => f.k === k)?.msg || err.fields[k]])))
+              setSendError(err.message)
+              return
+            }
+            lastError = err
+          }
         }
-        setSendError(err.message)
+        if (mailEnabled) {
+          try {
+            await sendMail({
+              subject,
+              fromName: `BKT website — ${form.name.trim()}`,
+              replyTo: form.email.trim(),
+              botcheck: honeypot,
+              fields: Object.fromEntries(fields.map((f) => [f.label.replace(/\?$/, ''), form[f.k].trim()])),
+            })
+            mailed = true
+          } catch (err) {
+            lastError = err
+          }
+        }
+        if (saved || mailed) {
+          setSentBy('online')
+          setSubmitted(true)
+          setTimeout(() => successRef.current?.focus(), 0)
+        } else {
+          setSendError(lastError?.message || 'Your application could not be sent.')
+        }
       } finally {
         setSending(false)
       }
       return
     }
-    const subject = `Dealer application — ${form.name.trim()}, ${form.location} Province`
     const body = fields.map((f) => `${f.label.replace(/\?$/, '')}: ${form[f.k].trim()}`).join('\n')
     window.location.href = `mailto:${EMAIL}?subject=${encodeURIComponent(subject)}&body=${encodeURIComponent(body)}`
     setSentBy('email')
@@ -493,7 +527,7 @@ export default function Dealer() {
             {/* Form */}
             <div>
               {submitted ? (
-                <div ref={successRef} tabIndex={-1} className="flex h-full flex-col justify-center outline-none">
+                <div ref={successRef} tabIndex={-1} className="flex h-full flex-col items-center justify-center text-center outline-none">
                   <div className="anim-stamp w-fit border-[3px] border-brand px-7 py-3.5">
                     <span className="font-wide block text-3xl font-extrabold uppercase leading-none tracking-wide text-brand sm:text-4xl">
                       Received
@@ -622,8 +656,8 @@ export default function Dealer() {
                   </button>
 
                   <p className="mt-4 font-sans text-sm leading-relaxed text-ash">
-                    {apiEnabled
-                      ? 'Goes straight to our dealer team — your details go nowhere else.'
+                    {apiEnabled || mailEnabled
+                      ?'Goes straight to our dealer team — your details go nowhere else.'
                       : 'Opens your email app with everything filled in.'}{' '}
                     Looking for tyres
                     for your own machines instead?{' '}

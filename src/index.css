@@ -726,6 +726,44 @@ textarea:-webkit-autofill {
   text-transform: uppercase;
   color: #007735;
 }
+/* Zoom buttons: larger, rounder, in the site's ink/green. */
+.leaflet-touch .leaflet-bar {
+  border: 0;
+  border-radius: 12px;
+  overflow: hidden;
+  box-shadow: 0 8px 20px -10px rgba(12, 13, 15, 0.45), 0 0 0 1px rgba(12, 13, 15, 0.12);
+}
+.leaflet-touch .leaflet-bar a {
+  width: 38px;
+  height: 38px;
+  line-height: 36px;
+  font-size: 20px;
+  color: #16181c;
+  transition: background-color 0.2s ease, color 0.2s ease;
+}
+.leaflet-touch .leaflet-bar a:hover {
+  background-color: #007735;
+  color: #fff;
+}
+.leaflet-touch .leaflet-bar a.leaflet-disabled {
+  background-color: #f4f4f4;
+  color: #bbb;
+}
+
+/* "Show all dealers" on the dealer map: slides in once zoomed past the
+   overview. */
+.map-home {
+  opacity: 0;
+  pointer-events: none;
+  transform: translateY(-6px);
+  transition: opacity 0.3s ease, transform 0.3s cubic-bezier(0.22, 1, 0.36, 1), background-color 0.2s ease;
+}
+.map-home.is-shown {
+  opacity: 1;
+  pointer-events: auto;
+  transform: none;
+}
+
 /* Muted greyscale basemap so the green pins carry the colour. Only the
    tile layer is filtered; pins and popups sit in their own panes. */
 .leaflet-tile-pane {
@@ -743,28 +781,90 @@ textarea:-webkit-autofill {
   transition: transform 0.2s ease-out;
   filter: drop-shadow(0 6px 8px rgba(12, 13, 15, 0.32));
 }
-.leaflet-marker-icon:hover .bkt-mk,
-.leaflet-marker-icon:focus-visible .bkt-mk {
+.leaflet-marker-icon:hover .bkt-mk--hq,
+.leaflet-marker-icon:focus-visible .bkt-mk--hq {
   transform: translateY(-2px) scale(1.08);
 }
 .leaflet-marker-icon:focus-visible {
   outline: none;
 }
-.bkt-mk__head {
-  display: flex;
-  align-items: center;
-  justify-content: center;
-  width: 34px;
-  height: 34px;
-  border-radius: 999px;
-  border: 2.5px solid #fff;
-  background: #007735;
-  color: #fff;
+/* Dealer pin: teardrop + tread-tick disc (SVG in LeafletMap.jsx). It
+   lifts off its ground shadow on hover and grows while its popup is open. */
+.bkt-mk__body {
+  fill: #007735;
 }
-.bkt-mk--pick .bkt-mk__head {
-  width: 40px;
-  height: 40px;
+.bkt-mk--dealer,
+.bkt-mk--pick {
+  position: relative;
+  justify-content: flex-start;
+  filter: none;
+}
+.bkt-mk--dealer svg,
+.bkt-mk--pick svg {
+  display: block;
+  transform-origin: 50% 100%;
+  filter: drop-shadow(0 3px 4px rgba(12, 13, 15, 0.28));
+  transition: transform 0.25s cubic-bezier(0.22, 1, 0.36, 1);
+}
+.bkt-mk__ground {
+  position: absolute;
+  left: 50%;
+  bottom: 2px;
+  width: 14px;
+  height: 6px;
+  border-radius: 50%;
+  background: radial-gradient(closest-side, rgba(12, 13, 15, 0.38), transparent);
+  transform: translateX(-50%);
+  transition: transform 0.25s cubic-bezier(0.22, 1, 0.36, 1), opacity 0.25s;
+}
+.bkt-mk--pick {
   cursor: grab;
+}
+.leaflet-marker-icon:is(:hover, :focus-visible) .bkt-mk--dealer svg {
+  transform: translateY(-4px) scale(1.06);
+}
+.leaflet-marker-icon:is(:hover, :focus-visible) .bkt-mk__ground {
+  transform: translateX(-50%) scale(0.7);
+  opacity: 0.7;
+}
+/* Pulse: a green ring pings out from each dealer pin's base, like a
+   locator beacon. Pins start at different points in the cycle (inline
+   animation-delay), and the open pin pings brighter. */
+.bkt-mk__pulse {
+  position: absolute;
+  left: 50%;
+  bottom: 1px;
+  width: 22px;
+  height: 9px;
+  margin-left: -11px;
+  border-radius: 50%;
+  border: 2.5px solid #22b14c;
+  background: rgba(34, 177, 76, 0.18);
+  opacity: 0;
+  pointer-events: none;
+  animation: bkt-pulse 2.6s cubic-bezier(0.22, 0.8, 0.24, 1) infinite;
+}
+@keyframes bkt-pulse {
+  0% {
+    transform: scale(0.35);
+    opacity: 1;
+  }
+  70%,
+  100% {
+    transform: scale(2.8);
+    opacity: 0;
+  }
+}
+.leaflet-marker-icon.is-open .bkt-mk__pulse {
+  border-color: #007735;
+  border-width: 2.5px;
+  animation-duration: 1.6s;
+}
+.leaflet-marker-icon.is-open {
+  z-index: 2000 !important;
+}
+.leaflet-marker-icon.is-open .bkt-mk--dealer svg {
+  transform: translateY(-4px) scale(1.2);
 }
 .bkt-mk__badge {
   display: flex;
@@ -792,7 +892,76 @@ textarea:-webkit-autofill {
   border-top-color: #007735;
 }
 @media (prefers-reduced-motion: reduce) {
-  .bkt-mk {
+  .bkt-mk,
+  .bkt-mk svg,
+  .bkt-mk__ground {
     transition: none;
   }
+  .bkt-mk__pulse {
+    display: none;
+  }
+}
+
+/* Dealer directory (Contact · Dealer network).
+   Cards rise in one after another when the grid scrolls into view, and again
+   whenever the province filter changes (the grid remounts). Fill mode is
+   `backwards`, not `both`, so once the entrance ends the card's own hover
+   transform is free to apply. */
+.dealer-card {
+  opacity: 0;
+}
+.dealer-grid.is-in .dealer-card {
+  opacity: 1;
+  animation: dealer-in 0.75s cubic-bezier(0.22, 0.8, 0.24, 1) backwards;
+  animation-delay: calc(min(var(--i, 0), 11) * 55ms);
+}
+@keyframes dealer-in {
+  from {
+    opacity: 0;
+    transform: translateY(1.75rem) scale(0.97);
+  }
+}
+
+/* Hover: one slanted brand-green panel sweeps across the card, and the text
+   flips to white just behind its leading edge. The selected dealer
+   (.is-active) stays filled. Hover only where a real pointer can hover, so a
+   tap on a phone doesn't leave a card stuck green. */
+.dealer-pin svg {
+  filter: drop-shadow(0 3px 4px rgba(12, 13, 15, 0.25));
+}
+/* On the green card the pin turns white, leaving the tread ticks on it. */
+.dealer-pin .bkt-mk__body {
+  transition: fill 0.22s ease 0.04s;
+}
+.dealer-card.is-active .dealer-pin .bkt-mk__body {
+  fill: #fff;
+}
+.dealer-wipe {
+  transform: translateX(-105%) skewX(-14deg);
+  transition: transform 0.38s cubic-bezier(0.22, 1, 0.36, 1);
+}
+.dealer-ink,
+.dealer-soft,
+.dealer-chip {
+  transition:
+    color 0.22s ease 0.04s,
+    background-color 0.22s ease 0.04s,
+    text-decoration-color 0.2s ease;
+}
+.dealer-card.is-active .dealer-wipe { transform: translateX(0) skewX(-14deg); }
+.dealer-card.is-active .dealer-ink { color: #fff; }
+.dealer-card.is-active .dealer-soft { color: rgb(255 255 255 / 0.78); }
+.dealer-card.is-active .dealer-chip { background-color: rgb(255 255 255 / 0.16); }
+@media (hover: hover) {
+  .dealer-card:hover .dealer-wipe { transform: translateX(0) skewX(-14deg); }
+  .dealer-card:hover .dealer-ink { color: #fff; }
+  .dealer-card:hover .dealer-soft { color: rgb(255 255 255 / 0.78); }
+  .dealer-card:hover .dealer-chip { background-color: rgb(255 255 255 / 0.16); }
+  .dealer-card:hover .dealer-pin .bkt-mk__body { fill: #fff; }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .dealer-card { opacity: 1; }
+  .dealer-grid.is-in .dealer-card { animation: none; }
+  .dealer-wipe { transition: none; }
 }

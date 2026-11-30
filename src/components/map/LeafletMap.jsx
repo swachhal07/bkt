@@ -21,25 +21,35 @@ const NEPAL_BOUNDS = [
 /* Map markers (drawn as HTML so the real BKT logo can sit in one; styles in
    index.css under "Dealer map"):
      head office  white badge carrying the BKT logo, green edge, pointer tail
-     dealer       round brand-green marker with a white tyre symbol, tail
-     pick         the dealer marker, larger, for the admin picker
-   The tail's tip sits exactly on the coordinate. */
-const TYRE_SVG =
-  '<svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="2.2" aria-hidden="true"><circle cx="12" cy="12" r="8.5"/><circle cx="12" cy="12" r="3" fill="currentColor" stroke="none"/><path d="M12 3.5v3M12 17.5v3M3.5 12h3M17.5 12h3" stroke-linecap="round"/></svg>'
+     dealer       brand-green teardrop with a white disc carrying the site's
+                  three tread ticks (the TreadKicker mark), soft ground shadow
+     pick         the dealer pin, larger, for the admin picker
+   The pin's tip sits exactly on the coordinate. */
+const TICKS = [
+  ["#8cc63f", 10.6],
+  ["#22b14c", 14.6],
+  ["#007735", 18.6],
+]
+const PIN_SVG = (w) =>
+  `<svg viewBox="0 0 32 42" width="${w}" height="${(w * 42) / 32}" aria-hidden="true"><path class="bkt-mk__body" d="M16 40.5S3 25.6 3 15.5a13 13 0 0 1 26 0C29 25.6 16 40.5 16 40.5Z" stroke="#fff" stroke-width="2" stroke-linejoin="round"/><circle cx="16" cy="15.5" r="8.6" fill="#fff"/>${TICKS.map(([c, x]) => `<path d="M${x + 1.6} 11.4h2.6l-1.6 8.2h-2.6Z" fill="${c}"/>`).join("")}</svg>`
 
 const MARKER = {
   hq: { html: `<span class="bkt-mk bkt-mk--hq"><span class="bkt-mk__badge"><img src="${bktLogo}" alt="" /></span><span class="bkt-mk__tail"></span></span>`, size: [78, 46] },
-  dealer: { html: `<span class="bkt-mk bkt-mk--dealer"><span class="bkt-mk__head">${TYRE_SVG}</span><span class="bkt-mk__tail"></span></span>`, size: [34, 44] },
-  pick: { html: `<span class="bkt-mk bkt-mk--pick"><span class="bkt-mk__head">${TYRE_SVG}</span><span class="bkt-mk__tail"></span></span>`, size: [40, 50] },
+  dealer: { html: `<span class="bkt-mk bkt-mk--dealer"><span class="bkt-mk__pulse"></span>${PIN_SVG(32)}<span class="bkt-mk__ground"></span></span>`, size: [32, 46] },
+  pick: { html: `<span class="bkt-mk bkt-mk--pick">${PIN_SVG(40)}<span class="bkt-mk__ground"></span></span>`, size: [40, 56] },
 }
 
-const pinIcon = (Leaflet, kind) => {
-  const { html, size } = MARKER[kind]
-  return Leaflet.divIcon({ html, className: 'bkt-pin', iconSize: size, iconAnchor: [size[0] / 2, size[1]], popupAnchor: [0, -size[1] + 2] })
+/* delay: a dealer pin's pulse is started part-way through its cycle, so
+   the 48 rings ping out of step instead of flashing together. */
+const pinIcon = (Leaflet, kind, delay = 0) => {
+  const { size } = MARKER[kind]
+  const html = MARKER[kind].html.replace('class="bkt-mk__pulse"', `class="bkt-mk__pulse" style="animation-delay:-${delay.toFixed(2)}s"`)
+  const tip = kind === 'hq' ? size[1] : size[1] - 5
+  return Leaflet.divIcon({ html, className: 'bkt-pin', iconSize: size, iconAnchor: [size[0] / 2, tip], popupAnchor: [0, -tip + 2] })
 }
 
 /* The same markers, small, for the legend under the map. */
-export function MapPin({ kind = 'dealer' }) {
+export function MapPin({ kind = 'dealer', size = 20, className = '' }) {
   if (kind === 'hq') {
     return (
       <span aria-hidden="true" className="flex h-6 shrink-0 items-center rounded-md border-[1.5px] border-brand bg-white px-1.5">
@@ -48,7 +58,7 @@ export function MapPin({ kind = 'dealer' }) {
     )
   }
   return (
-    <span aria-hidden="true" className="flex h-6 w-6 shrink-0 items-center justify-center rounded-full border-2 border-white bg-brand text-white" dangerouslySetInnerHTML={{ __html: TYRE_SVG.replace('width="18" height="18"', 'width="13" height="13"') }} />
+    <span aria-hidden="true" className={`flex shrink-0 items-end justify-center ${className}`} dangerouslySetInnerHTML={{ __html: PIN_SVG(size) }} />
   )
 }
 
@@ -86,7 +96,7 @@ function popupNode({ title, lines = [], phone, href, kind }) {
   return box
 }
 
-export default function LeafletMap({ markers = [], focusId, picker, className = '', label = 'Map', wheelZoom = false }) {
+export default function LeafletMap({ markers = [], focusId, picker, className = '', label = 'Map', wheelZoom = false, fitNepal = false, focusNonce = 0, resetNonce = 0, onReset, onPopupClose }) {
   const el = useRef(null)
   const map = useRef(null)
   const L = useRef(null)
@@ -97,6 +107,16 @@ export default function LeafletMap({ markers = [], focusId, picker, className = 
   pickerRef.current = picker
   const [ready, setReady] = useState(false)
   const [failed, setFailed] = useState(false)
+  const [hint, setHint] = useState(false)
+  /* "Show all dealers": shown once the visitor has zoomed in past the
+     overview (by picking a dealer or zooming by hand). */
+  const homeZoom = useRef(null)
+  const [away, setAway] = useState(false)
+  const onResetRef = useRef(onReset)
+  onResetRef.current = onReset
+  const onCloseRef = useRef(onPopupClose)
+  onCloseRef.current = onPopupClose
+  const isMac = typeof navigator !== "undefined" && /Mac|iPhone|iPad/.test(navigator.platform || navigator.userAgent)
 
   /* Create the map once. */
   useEffect(() => {
@@ -113,7 +133,8 @@ export default function LeafletMap({ markers = [], focusId, picker, className = 
             [24.5, 77.5],
             [32, 91],
           ],
-          scrollWheelZoom: wheelZoom,
+          scrollWheelZoom: true,
+          wheelPxPerZoomLevel: 90,
           attributionControl: true,
         })
         Leaflet.tileLayer('https://tile.openstreetmap.org/{z}/{x}/{y}.png', {
@@ -121,12 +142,6 @@ export default function LeafletMap({ markers = [], focusId, picker, className = 
           attribution: '&copy; <a href="https://www.openstreetmap.org/copyright">OpenStreetMap</a> contributors',
         }).addTo(m)
         m.attributionControl.setPrefix(false)
-        /* Scroll-wheel zoom only after the visitor clicks into the map, so
-           scrolling the page past it never gets hijacked. */
-        if (!wheelZoom) {
-          m.on('click', () => m.scrollWheelZoom.enable())
-          m.on('mouseout', () => m.scrollWheelZoom.disable())
-        }
         layer.current = Leaflet.layerGroup().addTo(m)
         map.current = m
         setReady(true)
@@ -139,6 +154,41 @@ export default function LeafletMap({ markers = [], focusId, picker, className = 
     }
   }, [wheelZoom])
 
+  /* Wheel zoom without hijacking the page (when wheelZoom is off):
+     Ctrl/⌘ + scroll, and trackpad pinch (which arrives as ctrl + wheel),
+     always zoom. A plain scroll passes on to the page and flashes a hint —
+     unless the visitor has clicked into the map, which arms plain-scroll zoom
+     until the pointer leaves it. Plain-scroll events are stopped in the
+     capture phase on the wrapper, before Leaflet's own listener sees them. */
+  const wrap = useRef(null)
+  useEffect(() => {
+    if (!ready || wheelZoom) return
+    const box = wrap.current
+    const m = map.current
+    let armed = false
+    let t
+    const arm = () => { armed = true; setHint(false) }
+    const disarm = () => { armed = false }
+    const onWheel = (e) => {
+      if (armed || e.ctrlKey || e.metaKey) return setHint(false)
+      e.stopPropagation()
+      setHint(true)
+      clearTimeout(t)
+      t = setTimeout(() => setHint(false), 1400)
+    }
+    m.on("click", arm)
+    m.on("popupopen", arm)
+    box.addEventListener("wheel", onWheel, { capture: true })
+    box.addEventListener("mouseleave", disarm)
+    return () => {
+      clearTimeout(t)
+      m.off("click", arm)
+      m.off("popupopen", arm)
+      box.removeEventListener("wheel", onWheel, { capture: true })
+      box.removeEventListener("mouseleave", disarm)
+    }
+  }, [ready, wheelZoom])
+
   /* Display pins. */
   useEffect(() => {
     if (!ready || picker) return
@@ -146,17 +196,45 @@ export default function LeafletMap({ markers = [], focusId, picker, className = 
     layer.current.clearLayers()
     byId.current = {}
     const pts = []
-    for (const mk of markers) {
-      const icon = pinIcon(Leaflet, mk.kind === 'hq' ? 'hq' : 'dealer')
+    markers.forEach((mk, i) => {
+      const icon = pinIcon(Leaflet, mk.kind === 'hq' ? 'hq' : 'dealer', ((i * 0.618) % 1) * 2.6)
       const marker = Leaflet.marker([mk.lat, mk.lng], { icon, title: mk.title, keyboard: true, zIndexOffset: mk.kind === 'hq' ? 1000 : 0 })
         .bindPopup(popupNode(mk), { closeButton: true })
+        .on('popupopen', (e) => e.target.getElement()?.classList.add('is-open'))
+        .on('popupclose', (e) => {
+          e.target.getElement()?.classList.remove('is-open')
+          onCloseRef.current?.(mk.id)
+        })
         .addTo(layer.current)
       byId.current[mk.id] = marker
       pts.push([mk.lat, mk.lng])
+    })
+    /* fitNepal: always frame the whole country, however the pins cluster. */
+    if (fitNepal) {
+      map.current.fitBounds(NEPAL_BOUNDS, { padding: [12, 12] })
+      homeZoom.current = map.current.getZoom()
     }
-    if (pts.length > 1) map.current.fitBounds(pts, { paddingTopLeft: [56, 70], paddingBottomRight: [56, 36], maxZoom: 11 })
+    else if (pts.length > 1) map.current.fitBounds(pts, { paddingTopLeft: [56, 70], paddingBottomRight: [56, 36], maxZoom: 11 })
     else map.current.fitBounds(NEPAL_BOUNDS, { padding: [12, 12] })
-  }, [ready, markers, picker])
+  }, [ready, markers, picker, fitNepal])
+
+  /* Overview tracking + reset (fitNepal maps only). */
+  useEffect(() => {
+    if (!ready || !fitNepal) return
+    const m = map.current
+    const check = () => setAway(homeZoom.current != null && m.getZoom() > homeZoom.current + 0.25)
+    m.on('zoomend', check)
+    return () => m.off('zoomend', check)
+  }, [ready, fitNepal])
+  const goHome = () => {
+    const m = map.current
+    if (!m) return
+    m.closePopup()
+    m.flyToBounds(NEPAL_BOUNDS, { padding: [12, 12], duration: 0.8 })
+  }
+  useEffect(() => {
+    if (ready && resetNonce) goHome()
+  }, [resetNonce]) // eslint-disable-line react-hooks/exhaustive-deps
 
   /* Fly to a pin chosen from the list. */
   useEffect(() => {
@@ -172,7 +250,7 @@ export default function LeafletMap({ markers = [], focusId, picker, className = 
       clearTimeout(t)
       map.current?.off('moveend', open)
     }
-  }, [ready, focusId])
+  }, [ready, focusId, focusNonce])
 
   /* Picker: one draggable pin; clicking the map moves it there. */
   useEffect(() => {
@@ -214,8 +292,33 @@ export default function LeafletMap({ markers = [], focusId, picker, className = 
   }, [ready, pickLat, pickLng, centerKey]) // eslint-disable-line react-hooks/exhaustive-deps
 
   return (
-    <div className={`relative isolate overflow-hidden bg-[#e9ecef] ${className}`}>
+    <div ref={wrap} className={`relative isolate overflow-hidden bg-[#e9ecef] ${className}`}>
       <div ref={el} role="region" aria-label={label} className="absolute inset-0" />
+      {fitNepal && ready && (
+        <button
+          type="button"
+          onClick={() => {
+            goHome()
+            onResetRef.current?.()
+          }}
+          tabIndex={away ? 0 : -1}
+          aria-hidden={!away}
+          className={`map-home absolute right-3 top-3 z-[1001] inline-flex items-center gap-2 rounded-full bg-ink py-2.5 pl-3.5 pr-4 font-sans text-[12px] font-bold uppercase tracking-[0.1em] text-white shadow-[0_10px_24px_-10px_rgba(12,13,15,0.6)] hover:bg-brand focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-brand ${away ? 'is-shown' : ''}`}
+        >
+          <svg viewBox="0 0 24 24" aria-hidden="true" className="h-4 w-4" fill="none" stroke="currentColor" strokeWidth="2.2" strokeLinecap="round" strokeLinejoin="round">
+            <path d="M4 9V4h5M20 9V4h-5M4 15v5h5M20 15v5h-5" />
+          </svg>
+          Show all dealers
+        </button>
+      )}
+      {!wheelZoom && (
+        <div
+          aria-hidden="true"
+          className={`pointer-events-none absolute inset-0 z-[1000] flex items-center justify-center bg-ink/45 px-6 text-center font-sans text-base font-semibold text-white transition-opacity duration-300 ${hint ? "opacity-100" : "opacity-0"}`}
+        >
+          {isMac ? "Use ⌘ + scroll to zoom the map" : "Use Ctrl + scroll to zoom the map"}
+        </div>
+      )}
       {!ready && !failed && <div className="absolute inset-0 flex items-center justify-center font-sans text-sm text-ash">Loading map…</div>}
       {failed && <div className="absolute inset-0 flex items-center justify-center px-6 text-center font-sans text-sm text-ash">The map couldn&rsquo;t load. Check your connection and refresh.</div>}
     </div>
