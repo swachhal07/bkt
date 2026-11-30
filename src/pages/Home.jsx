@@ -139,7 +139,7 @@ const faqs = [
   },
   {
     q: 'Do you deliver nationwide?',
-    a: 'Yes. We move stock quickly to your farm, depot, or job site wherever you are, through our authorized dealers in all seven provinces.',
+    a: 'Yes. We move stock quickly to your farm, depot, or job site wherever you are, through our four depots and authorized dealers in all seven provinces.',
   },
   {
     q: 'Can you help me choose the right size?',

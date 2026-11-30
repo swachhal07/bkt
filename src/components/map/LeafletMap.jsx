@@ -33,23 +33,70 @@ const TICKS = [
 const PIN_SVG = (w) =>
   `<svg viewBox="0 0 32 42" width="${w}" height="${(w * 42) / 32}" aria-hidden="true"><path class="bkt-mk__body" d="M16 40.5S3 25.6 3 15.5a13 13 0 0 1 26 0C29 25.6 16 40.5 16 40.5Z" stroke="#fff" stroke-width="2" stroke-linejoin="round"/><circle cx="16" cy="15.5" r="8.6" fill="#fff"/>${TICKS.map(([c, x]) => `<path d="M${x + 1.6} 11.4h2.6l-1.6 8.2h-2.6Z" fill="${c}"/>`).join("")}</svg>`
 
+/* The three tread ticks alone, in the logo greens (white for the dark one,
+   so it reads on carbon). */
+const TICKS_SVG =
+  '<svg viewBox="0 0 22 16" width="20" height="15" aria-hidden="true"><path d="M3.6 0h3.6L4.8 16H1.2Z" fill="#8cc63f"/><path d="M10.6 0h3.6L11.8 16H8.2Z" fill="#22b14c"/><path d="M17.6 0h3.6L18.8 16h-3.6Z" fill="#fff"/></svg>'
+
 const MARKER = {
   hq: { html: `<span class="bkt-mk bkt-mk--hq"><span class="bkt-mk__badge"><img src="${bktLogo}" alt="" /></span><span class="bkt-mk__tail"></span></span>`, size: [78, 46] },
-  dealer: { html: `<span class="bkt-mk bkt-mk--dealer"><span class="bkt-mk__pulse"></span>${PIN_SVG(32)}<span class="bkt-mk__ground"></span></span>`, size: [32, 46] },
+  /* dealer: a small brand-green dot in a white ring, with the beacon
+     pulse. Small on purpose: 48 of them share the Terai belt, and nearby
+     ones also merge into count circles (clustering) until zoomed in. */
+  dealer: { html: `<span class="bkt-dot"><span class="bkt-mk__pulse"></span><span class="bkt-dot__core"></span></span>`, size: [22, 22], center: true },
+  /* depot: one of the four supply depots, a carbon pinpoint (the teardrop
+     with the white tread-tick disc) whose tip sits on the spot, with its
+     town named beside the head. Never clustered, so the hubs stay in view. */
+  depot: { html: `<span class="bkt-depot"><span class="bkt-depot__pin">${PIN_SVG(34)}</span><span class="bkt-depot__label">{label}</span><span class="bkt-mk__ground"></span></span>`, size: [34, 48] },
   pick: { html: `<span class="bkt-mk bkt-mk--pick">${PIN_SVG(40)}<span class="bkt-mk__ground"></span></span>`, size: [40, 56] },
 }
 
 /* delay: a dealer pin's pulse is started part-way through its cycle, so
    the 48 rings ping out of step instead of flashing together. */
-const pinIcon = (Leaflet, kind, delay = 0) => {
-  const { size } = MARKER[kind]
-  const html = MARKER[kind].html.replace('class="bkt-mk__pulse"', `class="bkt-mk__pulse" style="animation-delay:-${delay.toFixed(2)}s"`)
+const esc = (t = '') => String(t).replace(/[&<>"]/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' })[c])
+const pinIcon = (Leaflet, kind, delay = 0, label = '') => {
+  const { size, center } = MARKER[kind]
+  const html = MARKER[kind].html
+    .replace('class="bkt-mk__pulse"', `class="bkt-mk__pulse" style="animation-delay:-${delay.toFixed(2)}s"`)
+    .replace('{label}', esc(label))
+  if (center) {
+    return Leaflet.divIcon({ html, className: 'bkt-pin', iconSize: size, iconAnchor: [size[0] / 2, size[1] / 2], popupAnchor: [0, -size[1] / 2 - 2] })
+  }
   const tip = kind === 'hq' ? size[1] : size[1] - 5
   return Leaflet.divIcon({ html, className: 'bkt-pin', iconSize: size, iconAnchor: [size[0] / 2, tip], popupAnchor: [0, -tip + 2] })
 }
 
+/* Count circle for a group of nearby dealers: brand green, sized by count. */
+const clusterIcon = (Leaflet) => (cluster) => {
+  const n = cluster.getChildCount()
+  const s = n < 5 ? 34 : n < 15 ? 42 : 50
+  return Leaflet.divIcon({
+    html: `<span class="bkt-cluster" style="width:${s}px;height:${s}px"><span>${n}</span></span>`,
+    className: 'bkt-pin',
+    iconSize: [s, s],
+  })
+}
+
 /* The same markers, small, for the legend under the map. */
 export function MapPin({ kind = 'dealer', size = 20, className = '' }) {
+  /* Legend chips for the map's own markers. */
+  if (kind === 'depot') {
+    return <span aria-hidden="true" className={`bkt-depot__pin bkt-depot__pin--chip ${className}`} dangerouslySetInnerHTML={{ __html: PIN_SVG(size) }} />
+  }
+  if (kind === 'dot') {
+    return (
+      <span aria-hidden="true" className={`bkt-dot bkt-dot--chip ${className}`}>
+        <span className="bkt-dot__core" />
+      </span>
+    )
+  }
+  if (kind === 'cluster') {
+    return (
+      <span aria-hidden="true" className={`bkt-cluster bkt-cluster--chip ${className}`}>
+        <span>5</span>
+      </span>
+    )
+  }
   if (kind === 'hq') {
     return (
       <span aria-hidden="true" className="flex h-6 shrink-0 items-center rounded-md border-[1.5px] border-brand bg-white px-1.5">
@@ -65,10 +112,11 @@ export function MapPin({ kind = 'dealer', size = 20, className = '' }) {
 function popupNode({ title, lines = [], phone, href, kind }) {
   const box = document.createElement('div')
   box.className = 'bkt-popup'
-  if (kind === 'hq') {
+  const tagText = { hq: 'Head office', depot: 'Depot' }[kind]
+  if (tagText) {
     const tag = document.createElement('span')
     tag.className = 'bkt-popup-tag'
-    tag.textContent = 'Head office'
+    tag.textContent = tagText
     box.appendChild(tag)
   }
   const h = document.createElement('strong')
@@ -102,6 +150,7 @@ export default function LeafletMap({ markers = [], focusId, picker, className = 
   const L = useRef(null)
   const layer = useRef(null)
   const byId = useRef({})
+  const clusterRef = useRef(null)
   const pickMarker = useRef(null)
   const pickerRef = useRef(picker)
   pickerRef.current = picker
@@ -110,7 +159,6 @@ export default function LeafletMap({ markers = [], focusId, picker, className = 
   const [hint, setHint] = useState(false)
   /* "Show all dealers": shown once the visitor has zoomed in past the
      overview (by picking a dealer or zooming by hand). */
-  const homeZoom = useRef(null)
   const [away, setAway] = useState(false)
   const onResetRef = useRef(onReset)
   onResetRef.current = onReset
@@ -128,7 +176,10 @@ export default function LeafletMap({ markers = [], focusId, picker, className = 
         const m = Leaflet.map(el.current, {
           center: NEPAL_CENTER,
           zoom: 7,
-          minZoom: 6,
+          minZoom: 5,
+          /* quarter-step snapping so fitBounds can frame all of Nepal on a
+             narrow phone instead of rounding down a whole level */
+          zoomSnap: 0.25,
           maxBounds: [
             [24.5, 77.5],
             [32, 91],
@@ -196,24 +247,36 @@ export default function LeafletMap({ markers = [], focusId, picker, className = 
     layer.current.clearLayers()
     byId.current = {}
     const pts = []
+    /* Dealers go into a cluster group: nearby ones merge into one count
+       circle at country zoom and split apart as you zoom in (all separate
+       from zoom 10). Depots and the head office sit outside it, always
+       visible. */
+    const cluster = Leaflet.markerClusterGroup({
+      iconCreateFunction: clusterIcon(Leaflet),
+      showCoverageOnHover: false,
+      maxClusterRadius: el.current && el.current.offsetWidth < 640 ? 70 : 42, // group harder on phones
+      disableClusteringAtZoom: 10,
+      spiderfyOnMaxZoom: true,
+    })
+    clusterRef.current = cluster
     markers.forEach((mk, i) => {
-      const icon = pinIcon(Leaflet, mk.kind === 'hq' ? 'hq' : 'dealer', ((i * 0.618) % 1) * 2.6)
-      const marker = Leaflet.marker([mk.lat, mk.lng], { icon, title: mk.title, keyboard: true, zIndexOffset: mk.kind === 'hq' ? 1000 : 0 })
+      const kind = MARKER[mk.kind] && mk.kind !== 'pick' ? mk.kind : 'dealer'
+      const icon = pinIcon(Leaflet, kind, ((i * 0.618) % 1) * 2.6, mk.label || mk.title)
+      const marker = Leaflet.marker([mk.lat, mk.lng], { icon, title: mk.title, keyboard: true, zIndexOffset: { hq: 1000, depot: 600 }[kind] || 0 })
         .bindPopup(popupNode(mk), { closeButton: true })
         .on('popupopen', (e) => e.target.getElement()?.classList.add('is-open'))
         .on('popupclose', (e) => {
           e.target.getElement()?.classList.remove('is-open')
           onCloseRef.current?.(mk.id)
         })
-        .addTo(layer.current)
+      if (kind === 'dealer') cluster.addLayer(marker)
+      else marker.addTo(layer.current)
       byId.current[mk.id] = marker
       pts.push([mk.lat, mk.lng])
     })
+    layer.current.addLayer(cluster)
     /* fitNepal: always frame the whole country, however the pins cluster. */
-    if (fitNepal) {
-      map.current.fitBounds(NEPAL_BOUNDS, { padding: [12, 12] })
-      homeZoom.current = map.current.getZoom()
-    }
+    if (fitNepal) map.current.fitBounds(NEPAL_BOUNDS, { padding: [12, 12] })
     else if (pts.length > 1) map.current.fitBounds(pts, { paddingTopLeft: [56, 70], paddingBottomRight: [56, 36], maxZoom: 11 })
     else map.current.fitBounds(NEPAL_BOUNDS, { padding: [12, 12] })
   }, [ready, markers, picker, fitNepal])
@@ -222,9 +285,29 @@ export default function LeafletMap({ markers = [], focusId, picker, className = 
   useEffect(() => {
     if (!ready || !fitNepal) return
     const m = map.current
-    const check = () => setAway(homeZoom.current != null && m.getZoom() > homeZoom.current + 0.25)
+    /* "Home" is the zoom that frames all of Nepal at the map's current size,
+       worked out on the spot: a value stored at first paint goes stale when
+       the layout settles or the window is resized. */
+    const homeNow = () => m.getBoundsZoom(NEPAL_BOUNDS, false, [24, 24])
+    let away = false
+    const check = () => {
+      away = m.getZoom() > homeNow() + 0.25
+      setAway(away)
+    }
+    /* If the map changes size while the visitor is still on the overview,
+       re-frame the country so it never sits cropped or zoomed in. */
+    const ro = new ResizeObserver(() => {
+      m.invalidateSize()
+      if (!away) m.fitBounds(NEPAL_BOUNDS, { padding: [12, 12], animate: false })
+      check()
+    })
+    ro.observe(m.getContainer())
     m.on('zoomend', check)
-    return () => m.off('zoomend', check)
+    check()
+    return () => {
+      ro.disconnect()
+      m.off('zoomend', check)
+    }
   }, [ready, fitNepal])
   const goHome = () => {
     const m = map.current
@@ -241,7 +324,12 @@ export default function LeafletMap({ markers = [], focusId, picker, className = 
     if (!ready || !focusId) return
     const marker = byId.current[focusId]
     if (!marker) return
-    const open = () => marker.openPopup()
+    /* A dealer may still be inside a cluster when the fly ends; if so, let
+       the cluster group reveal it before opening its popup. */
+    const open = () => {
+      if (marker._map) return marker.openPopup()
+      clusterRef.current?.zoomToShowLayer(marker, () => marker.openPopup())
+    }
     map.current.flyTo(marker.getLatLng(), 12, { duration: 0.8 })
     map.current.once('moveend', open)
     /* fallback for when the fly animation is skipped or throttled */

@@ -850,6 +850,27 @@ textarea:-webkit-autofill {
 .bkt-mk--pick {
   cursor: grab;
 }
+/* Depot pin: carbon body; the white disc and tread ticks stay. */
+.bkt-mk--depot .bkt-mk__body {
+  fill: #16181c;
+}
+.bkt-mk--depot {
+  position: relative;
+  justify-content: flex-start;
+  filter: none;
+}
+.bkt-mk--depot svg {
+  display: block;
+  transform-origin: 50% 100%;
+  filter: drop-shadow(0 4px 6px rgba(12, 13, 15, 0.35));
+  transition: transform 0.25s cubic-bezier(0.22, 1, 0.36, 1);
+}
+.leaflet-marker-icon:is(:hover, :focus-visible) .bkt-mk--depot svg {
+  transform: translateY(-4px) scale(1.06);
+}
+.leaflet-marker-icon.is-open .bkt-mk--depot svg {
+  transform: translateY(-4px) scale(1.15);
+}
 .leaflet-marker-icon:is(:hover, :focus-visible) .bkt-mk--dealer svg {
   transform: translateY(-4px) scale(1.06);
 }
@@ -932,6 +953,142 @@ textarea:-webkit-autofill {
   }
 }
 
+/* ── Dealer map markers, v2 (LeafletMap.jsx) ─────────────────────── */
+/* Dealer: small green dot in a white ring; the beacon pulse rings out
+   from its centre. */
+.bkt-dot {
+  position: relative;
+  display: flex;
+  width: 22px;
+  height: 22px;
+  align-items: center;
+  justify-content: center;
+}
+.bkt-dot__core {
+  position: relative;
+  width: 16px;
+  height: 16px;
+  border-radius: 999px;
+  background: #007735;
+  box-shadow: 0 0 0 3px #fff, 0 3px 8px rgba(12, 13, 15, 0.4);
+  transition: transform 0.25s cubic-bezier(0.22, 1, 0.36, 1), background-color 0.2s;
+}
+.bkt-dot .bkt-mk__pulse {
+  left: 50%;
+  top: 50%;
+  bottom: auto;
+  width: 22px;
+  height: 22px;
+  margin: -11px 0 0 -11px;
+  border-radius: 999px;
+}
+.leaflet-marker-icon:is(:hover, :focus-visible) .bkt-dot__core {
+  transform: scale(1.25);
+  background: #22b14c;
+}
+.leaflet-marker-icon.is-open .bkt-dot__core {
+  transform: scale(1.4);
+  background: #16181c;
+}
+.bkt-dot--chip {
+  width: 18px;
+  height: 18px;
+}
+.bkt-dot--chip .bkt-dot__core {
+  width: 12px;
+  height: 12px;
+  box-shadow: 0 0 0 2.5px #fff, 0 1px 4px rgba(12, 13, 15, 0.35);
+}
+
+/* Depot: a carbon pinpoint (teardrop + white tread-tick disc) whose tip
+   sits on the depot, with its town named in a tag beside the head. */
+.bkt-depot {
+  position: relative;
+  display: block;
+  width: 34px;
+  height: 48px;
+}
+.bkt-depot__pin {
+  display: block;
+}
+.bkt-depot__pin .bkt-mk__body {
+  fill: #16181c;
+}
+.bkt-depot .bkt-depot__pin svg {
+  display: block;
+  transform-origin: 50% 90%;
+  filter: drop-shadow(0 4px 6px rgba(12, 13, 15, 0.4));
+  transition: transform 0.25s cubic-bezier(0.22, 1, 0.36, 1);
+}
+.bkt-depot__label {
+  position: absolute;
+  left: 38px;
+  top: 17px;
+  transform: translateY(-50%);
+  white-space: nowrap;
+  border-radius: 6px;
+  background: #16181c;
+  padding: 4px 8px 3px;
+  font: 800 10px/1.2 var(--font-sans, Manrope, system-ui, sans-serif);
+  letter-spacing: 0.14em;
+  text-transform: uppercase;
+  color: #fff;
+  box-shadow: 0 4px 10px -4px rgba(12, 13, 15, 0.5);
+  pointer-events: none;
+  transition: background-color 0.2s;
+}
+.leaflet-marker-icon:is(:hover, :focus-visible) .bkt-depot__pin svg {
+  transform: translateY(-3px) scale(1.06);
+}
+.leaflet-marker-icon.is-open .bkt-depot__pin svg {
+  transform: translateY(-3px) scale(1.15);
+}
+.leaflet-marker-icon.is-open .bkt-depot__pin .bkt-mk__body,
+.leaflet-marker-icon.is-open .bkt-depot__label {
+  fill: #007735;
+  background: #007735;
+}
+.bkt-depot__pin--chip {
+  display: inline-flex;
+}
+
+/* Phones: the map is small, so depots show their mark only (the depot
+   rail under the map names them) and the slab shrinks a little. */
+@media (max-width: 639px) {
+  .bkt-depot__label { display: none; }
+  .bkt-depot__pin svg { transform: scale(0.85); }
+}
+
+/* Cluster: a group of nearby dealers as one brand-green count circle with a
+   soft halo; click to zoom in and split it. */
+.bkt-cluster {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  border-radius: 999px;
+  background: #007735;
+  color: #fff;
+  font: 800 13px/1 var(--font-sans, Manrope, system-ui, sans-serif);
+  box-shadow: 0 0 0 3px #fff, 0 0 0 9px rgba(34, 177, 76, 0.22), 0 6px 14px -4px rgba(12, 13, 15, 0.45);
+  transition: transform 0.25s cubic-bezier(0.22, 1, 0.36, 1), background-color 0.2s;
+  cursor: pointer;
+}
+.leaflet-marker-icon:hover .bkt-cluster {
+  transform: scale(1.08);
+  background: #22b14c;
+}
+.bkt-cluster--chip {
+  width: 22px;
+  height: 22px;
+  font-size: 10px;
+  box-shadow: 0 0 0 2px #fff, 0 0 0 5px rgba(34, 177, 76, 0.22);
+}
+@media (prefers-reduced-motion: reduce) {
+  .bkt-dot__core,
+  .bkt-depot__pin svg,
+  .bkt-cluster { transition: none; }
+}
+
 /* Dealer directory (Contact · Dealer network).
    Cards rise in one after another when the grid scrolls into view, and again
    whenever the province filter changes (the grid remounts). Fill mode is
@@ -988,6 +1145,50 @@ textarea:-webkit-autofill {
   .dealer-card:hover .dealer-soft { color: rgb(255 255 255 / 0.78); }
   .dealer-card:hover .dealer-chip { background-color: rgb(255 255 255 / 0.16); }
   .dealer-card:hover .dealer-pin .bkt-mk__body { fill: #fff; }
+}
+
+/* Depot band (light): shares the dealer cards' green sweep; text flips to
+   white as the panel passes. */
+.depot-ink,
+.depot-soft,
+.depot-chip {
+  transition: color 0.22s ease 0.04s, background-color 0.22s ease 0.04s, text-decoration-color 0.2s ease;
+}
+.depot-card.is-active .depot-ink { color: #fff; }
+.depot-card.is-active .depot-soft { color: rgb(255 255 255 / 0.78); }
+.depot-card.is-active .depot-chip { background-color: rgb(255 255 255 / 0.16); }
+@media (hover: hover) {
+  .depot-card:hover .depot-ink { color: #fff; }
+  .depot-card:hover .depot-soft { color: rgb(255 255 255 / 0.78); }
+  .depot-card:hover .depot-chip { background-color: rgb(255 255 255 / 0.16); }
+}
+.depot-kicker { transition: color 0.22s ease 0.04s; }
+/* On the dark card the corner pin is white, keeping its tread ticks. */
+.depot-pin .bkt-mk__body { fill: #fff; }
+.depot-card.is-active .dealer-wipe { transform: translateX(0) skewX(-14deg); }
+.depot-card.is-active .depot-kicker { color: #fff; }
+@media (hover: hover) {
+  .depot-card:hover .dealer-wipe { transform: translateX(0) skewX(-14deg); }
+  .depot-card:hover .depot-kicker { color: #fff; }
+}
+
+/* Depot route line + pin: the rule goes white and the pin turns into a
+   white mark as the green panel passes. The phone pill stays white so the
+   number keeps reading as a button on green. */
+.depot-route-pin .bkt-mk__body { transition: fill 0.22s ease 0.04s, stroke 0.22s ease 0.04s; }
+.depot-route-pin svg { display: block; }
+.depot-go,
+.depot-rule {
+  transition: color 0.22s ease 0.04s, background-color 0.22s ease 0.04s,
+    border-color 0.22s ease 0.04s, box-shadow 0.22s ease 0.04s, transform 0.38s cubic-bezier(0.22, 1, 0.36, 1);
+}
+.depot-card.is-active .depot-route-pin .bkt-mk__body { fill: #fff; stroke: #007735; }
+.depot-card.is-active .depot-go { background-color: #fff; color: #007735; box-shadow: none; }
+.depot-card.is-active .depot-rule { border-color: rgb(255 255 255 / 0.25); }
+@media (hover: hover) {
+  .depot-card:hover .depot-route-pin .bkt-mk__body { fill: #fff; stroke: #007735; }
+  .depot-card:hover .depot-go { background-color: #fff; color: #007735; box-shadow: none; transform: translateY(-3px); }
+  .depot-card:hover .depot-rule { border-color: rgb(255 255 255 / 0.25); }
 }
 
 @media (prefers-reduced-motion: reduce) {

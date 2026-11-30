@@ -3,6 +3,7 @@ import { useSearchParams } from 'react-router-dom'
 import TreadKicker from '../components/TreadKicker'
 import LeafletMap, { MapPin } from '../components/map/LeafletMap'
 import { DEALERS, PROVINCES } from '../data/dealers'
+import { DEPOTS, DEPOT_COMPANY } from '../data/depots'
 import { api, apiEnabled } from '../lib/api'
 import { mailEnabled, sendMail } from '../lib/web3forms'
 import sectorOtr from '../assets/sector-otr.webp'
@@ -34,6 +35,9 @@ const directionsTo = ({ lat, lng }) => `https://www.google.com/maps/dir/?api=1&d
 
 
 /* ── Inline icon set ── */
+/* Depots ordered by longitude, so the band reads across Nepal west to east. */
+const DEPOTS_WEST_TO_EAST = [...DEPOTS].sort((a, b) => a.lng - b.lng)
+
 const Icon = {
   phone: (p) => (
     <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.75" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true" {...p}>
@@ -109,7 +113,7 @@ const specs = [
   { label: 'Response time', value: '< 1 business day' },
   { label: 'Hours', value: 'Sun–Fri · 09–18' },
   { label: 'Location', value: ADDRESS },
-  { label: 'Dealers', value: 'All 7 provinces' },
+  { label: 'Network', value: '4 depots · 7 provinces' },
 ]
 
 /* Visiting facts for the closing site plan. */
@@ -195,8 +199,19 @@ export default function Contact() {
     return [...groups].filter(([, list]) => list.length)
   }, [dealers])
   const mapMarkers = useMemo(
-    () =>
-      dealers.filter((d) => d.lat != null && d.lng != null).map((d) => ({
+    () => [
+      ...DEPOTS.map((dp) => ({
+        id: dp.id,
+        kind: 'depot',
+        lat: dp.lat,
+        lng: dp.lng,
+        title: `${dp.town} depot`,
+        label: dp.town,
+        lines: [DEPOT_COMPANY, ...dp.lines],
+        phone: dp.phone,
+        href: directionsTo(dp),
+      })),
+      ...dealers.filter((d) => d.lat != null && d.lng != null).map((d) => ({
         id: d.id,
         kind: 'dealer',
         lat: d.lat,
@@ -206,6 +221,7 @@ export default function Contact() {
         phone: d.phone,
         href: directionsTo(d),
       })),
+    ],
     [dealers],
   )
   /* A dealer picked from the list: the map flies to its pin and the row stays
@@ -936,13 +952,15 @@ export default function Contact() {
                 BKT across <span className="text-brand">Nepal</span>
               </h2>
             </div>
-            <p className="max-w-xs font-sans text-base leading-relaxed text-ash">
+            <p className="max-w-sm font-sans text-base leading-relaxed text-ash">
+              Dealer network coverage across Nepal through our{' '}
+              <span className="font-semibold text-ink">four depots</span>, with{' '}
               {dealers.length} authorized dealers in all seven provinces. Tap a
               pin to find one on the map.
             </p>
           </div>
 
-          <figure ref={networkMapRef} className="m-0 mt-16 min-w-0 scroll-mt-28">
+          <figure ref={networkMapRef} className="relative m-0 mt-16 min-w-0 scroll-mt-28">
             <LeafletMap
               fitNepal
               markers={mapMarkers}
@@ -951,10 +969,100 @@ export default function Contact() {
               resetNonce={resetNonce}
               onReset={clearFocus}
               onPopupClose={onPopupClose}
-              label="Map of Nepal showing BKT Tyres authorized dealers"
-              className="aspect-[4/3] w-full rounded-[1.2rem] ring-1 ring-ink/15 sm:aspect-[2/1]"
+              label="Map of Nepal showing the BKT Tyres depots and authorized dealers"
+              className="h-[19rem] w-full rounded-[1.2rem] ring-1 ring-ink/15 sm:aspect-[2/1] sm:h-auto"
             />
+            {/* Map key: under the map on phones, a small white plate on the
+                map's free bottom-left corner from sm up. */}
+            <figcaption className="mt-3 sm:pointer-events-none sm:absolute sm:bottom-4 sm:left-4 sm:z-[500] sm:mt-0">
+              <ul aria-label="Map key" className="flex list-none flex-wrap items-center gap-x-5 gap-y-2 p-0 font-sans text-[0.8125rem] font-medium text-ink/75 sm:rounded-full sm:bg-white/95 sm:px-4 sm:py-2 sm:shadow-[0_4px_14px_-6px_rgb(0_0_0/0.25)] sm:ring-1 sm:ring-ink/10">
+                <li className="flex items-center gap-2">
+                  <MapPin kind="depot" size={14} />
+                  Depot
+                </li>
+                <li className="flex items-center gap-2">
+                  <MapPin kind="dot" />
+                  Dealer
+                </li>
+                <li className="flex items-center gap-2">
+                  <MapPin kind="cluster" />
+                  Group, click to zoom
+                </li>
+              </ul>
+            </figcaption>
           </figure>
+
+          {/* ── Depots ── A light band under the map. The four depots run
+              west to east (sorted by longitude), strung on one route line
+              that passes through every card with a depot pinpoint on it —
+              the same mark as on the map. Clicking a depot flies the map to
+              its pin; the phone pill calls it. */}
+          <section aria-labelledby="depots-title" className="mt-20 text-ink">
+            <div className="flex flex-col gap-x-10 gap-y-4 lg:flex-row lg:items-end lg:justify-between">
+              <div className="min-w-0">
+                <TreadKicker align="left">Depots</TreadKicker>
+                <h3 id="depots-title" className="mt-4 font-wide text-[clamp(1.75rem,3.4vw,3rem)] font-extrabold uppercase leading-[0.95] tracking-tight">
+                  Four depots, <span className="text-brand">west to east</span>
+                </h3>
+              </div>
+              <p className="max-w-sm font-sans text-base leading-relaxed text-ash">
+                {DEPOT_COMPANY} stocks the dealer network from these four sites.
+                Tap one to find it on the map.
+              </p>
+            </div>
+
+            {/* Four plain fog cards. Pin top-left, a round "to the map" key
+                top-right, the place set low and heavy, the number ruled off at
+                the foot. Hover = the site's green sweep. */}
+            <ol className="mt-10 grid list-none grid-cols-1 gap-4 p-0 sm:grid-cols-2 xl:grid-cols-4">
+              {DEPOTS_WEST_TO_EAST.map((dp) => {
+                const active = focus.id === dp.id
+                return (
+                  <li
+                    key={dp.id}
+                    className={`depot-card relative flex min-h-[19rem] flex-col overflow-hidden rounded-[1.2rem] border border-ink/10 bg-white p-6 sm:p-7 ${active ? 'is-active' : ''}`}
+                  >
+                    <span aria-hidden="true" className="dealer-wipe pointer-events-none absolute inset-y-0 -left-[12%] -right-[12%] bg-brand" />
+                    <button
+                      type="button"
+                      onClick={() => showDealer(dp.id)}
+                      aria-label={active ? 'Show all dealers on the map' : `Show the ${dp.town} depot on the map`}
+                      aria-pressed={active}
+                      className="absolute inset-0 z-[1] cursor-pointer rounded-[1.2rem] focus-visible:outline focus-visible:outline-2 focus-visible:-outline-offset-2 focus-visible:outline-brand"
+                    />
+
+                    <div aria-hidden="true" className="relative flex items-start justify-between">
+                      <MapPin kind="depot" size={26} className="depot-route-pin" />
+                      <span className="depot-go flex h-10 w-10 items-center justify-center rounded-full text-ink ring-1 ring-ink/15">
+                        <Icon.arrow className="h-4 w-4 -rotate-90" />
+                      </span>
+                    </div>
+
+                    <div className="relative mt-auto pt-10">
+                      <p className="depot-soft font-sans text-sm text-ash">
+                        {dp.province} · {dp.district}
+                      </p>
+                      <h4 className="depot-ink mt-2 font-wide text-[clamp(1.5rem,2vw,1.875rem)] font-extrabold uppercase leading-[0.95] tracking-tight text-ink">
+                        {dp.town}
+                      </h4>
+                      <p className="depot-soft mt-3 min-h-[2.5rem] max-w-[30ch] font-sans text-sm leading-snug text-ash">{dp.lines.join(', ')}</p>
+                    </div>
+
+                    <div className="depot-rule relative mt-6 border-t border-ink/10 pt-5">
+                      <a
+                        href={`tel:+977${dp.phone}`}
+                        aria-label={`Call the ${dp.town} depot on ${dp.phone}`}
+                        className="depot-ink relative z-[2] inline-flex items-center gap-3 font-sans text-lg font-bold tabular-nums tracking-tight text-ink underline decoration-transparent underline-offset-4 hover:decoration-current focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-4 focus-visible:outline-brand"
+                      >
+                        <Icon.phone className="depot-soft h-[1.125rem] w-[1.125rem] shrink-0 text-brand" />
+                        {dp.phone}
+                      </a>
+                    </div>
+                  </li>
+                )
+              })}
+            </ol>
+          </section>
 
           {/* ── Directory ── */}
           <div role="tablist" aria-label="Filter dealers by province" className="mt-14 flex flex-wrap justify-center gap-2.5">
