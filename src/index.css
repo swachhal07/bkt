@@ -75,43 +75,73 @@ body {
   animation: stamp-in 0.6s cubic-bezier(0.16, 1, 0.3, 1) both;
 }
 
-/* ── Navbar tuck ────────────────────────────────────────────────── */
-/* Hide-on-scroll-down. Written as plain CSS rather than Tailwind utilities:
-   the duration has to be unambiguous, and an arbitrary `transition-[…]` list
-   was overriding the `duration-[…]` beside it.
-   ONE KNOB: --nav-tuck-duration below sets the speed both ways. */
-:root {
-  --nav-tuck-duration: 700ms;
-}
+/* ── Navbar ─────────────────────────────────────────────────────── */
+/* The bar stays docked on every page; only its colour and shadow change
+   (see-through over the home hero, solid once scrolled or hovered). */
 .nav-bar {
-  transform: translateY(0);
-  opacity: 1;
   transition:
-    transform var(--nav-tuck-duration) cubic-bezier(0.4, 0, 0.2, 1),
-    opacity var(--nav-tuck-duration) cubic-bezier(0.4, 0, 0.2, 1),
     background-color 300ms ease,
     border-color 300ms ease,
     box-shadow 300ms ease;
-  will-change: transform;
-}
-/* Returning settles on a decelerating curve instead of easing in first. */
-.nav-bar:not(.nav-bar--hidden) {
-  transition-timing-function:
-    cubic-bezier(0.16, 1, 0.3, 1),
-    cubic-bezier(0.16, 1, 0.3, 1),
-    ease,
-    ease,
-    ease;
-}
-.nav-bar--hidden {
-  transform: translateY(-100%);
-  opacity: 0;
 }
 @media (prefers-reduced-motion: reduce) {
-  .nav-bar,
-  .nav-bar:not(.nav-bar--hidden) {
+  .nav-bar {
     transition: none;
   }
+}
+
+/* MV Dugar logo (components/MvLogo.jsx): an inline SVG, so the name line
+   can turn white on the see-through home navbar and fade back to red. */
+.mv-logo {
+  display: inline-block;
+  aspect-ratio: 795 / 927;
+}
+.mv-logo svg {
+  display: block;
+  width: 100%;
+  height: 100%;
+}
+.mv-logo .mv-text {
+  transition: fill 0.3s ease;
+}
+.mv-logo--white .mv-text {
+  fill: #fff;
+}
+@media (prefers-reduced-motion: reduce) {
+  .mv-logo .mv-text { transition: none; }
+}
+
+/* Mobile menu (Navbar.jsx): hamburger bars fold into an ×; the carbon
+   sheet fades in and its rows rise one after another. */
+.menu-bar {
+  position: absolute;
+  left: 0;
+  width: 100%;
+  height: 2px;
+  border-radius: 2px;
+  background: currentColor;
+  transition: transform 0.35s cubic-bezier(0.22, 1, 0.36, 1), opacity 0.2s ease;
+}
+.mobile-menu {
+  animation: menu-fade 0.3s ease both;
+}
+.mobile-menu-row {
+  animation: menu-row 0.55s cubic-bezier(0.22, 1, 0.36, 1) both;
+  animation-delay: calc(80ms + var(--i, 0) * 45ms);
+}
+@keyframes menu-fade {
+  from { opacity: 0; }
+}
+@keyframes menu-row {
+  from {
+    opacity: 0;
+    transform: translateY(14px);
+  }
+}
+@media (prefers-reduced-motion: reduce) {
+  .menu-bar { transition: none; }
+  .mobile-menu,
+  .mobile-menu-row { animation: none; }
 }
 
 /* ── Motion ─────────────────────────────────────────────────────── */

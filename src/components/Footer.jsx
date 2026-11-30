@@ -1,6 +1,6 @@
 import { Link } from 'react-router-dom'
 import bktLogo from '../assets/bkt-logo-elevate-on-dark.png'
-import dugarLogo from '../assets/dugar-logo.png'
+import MvLogo from './MvLogo'
 
 /* Address, phone and email are from the BKT Tire Nepal Distributor Facebook
    page (facebook.com/bkttirenepal), kept in step with Contact. */
@@ -121,7 +121,7 @@ export default function Footer() {
                 <img src={bktLogo} alt="BKT Tyres" className="h-12 w-auto sm:h-14" />
               </Link>
               <span className="h-9 w-px bg-white/20" aria-hidden="true" />
-              <img src={dugarLogo} alt="MV Dugar Group" className="h-16 w-auto sm:h-20" />
+              <MvLogo className="h-16 sm:h-20" />
             </div>
 
             {/* Socials, under the marks: round buttons that fill brand green
