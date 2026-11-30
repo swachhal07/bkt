@@ -280,9 +280,12 @@ export default function Contact() {
     const io = new IntersectionObserver(
       ([entry]) => {
         fired = true
-        if (entry.isIntersecting) setGridSeen(true)
+        if (entry.isIntersecting || entry.boundingClientRect.top < window.innerHeight) setGridSeen(true)
       },
-      { threshold: 0.08, rootMargin: '0px 0px -10% 0px' },
+      /* threshold 0, not a fraction: on phones the one-column list is ~10×
+         the screen height, so "8% visible" could never be reached and the
+         cards stayed hidden. Any edge on screen is enough. */
+      { threshold: 0, rootMargin: '0px 0px -10% 0px' },
     )
     io.observe(el)
     const t = setTimeout(() => !fired && setGridSeen(true), 2500)
@@ -290,7 +293,11 @@ export default function Contact() {
       io.disconnect()
       clearTimeout(t)
     }
-  }, [gridSeen])
+    /* province: the grid remounts on every filter change (key={province}),
+       so re-observe the new element — otherwise tapping a province before
+       the list was revealed left the observer watching a detached node and
+       the cards hidden for good. */
+  }, [gridSeen, province])
   const [form, setForm] = useState(() => blankForm(params.get('tyre') ?? '', params.get('size') ?? ''))
   const required = requiredFor(form)
   const prefilled = !!(params.get('tyre') || params.get('size'))
