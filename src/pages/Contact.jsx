@@ -33,6 +33,17 @@ const MAP_EMBED = `https://maps.google.com/maps?q=${SHOWROOM_LAT_LNG}&z=16&outpu
 const DIRECTIONS_HREF = `https://www.google.com/maps/dir/?api=1&destination=${SHOWROOM_LAT_LNG}`
 const directionsTo = ({ lat, lng }) => `https://www.google.com/maps/dir/?api=1&destination=${lat},${lng}`
 
+/* A dealer's town from its address ("Damak-9, Jhapa" → Damak). Dealer names
+   are hidden on the public page for now (client request, 2026-12-03): cards
+   and map pins show the town and phone only. To show names again, put d.name
+   back in the dealer card and as the dealer pin's map title. */
+const townOf = (place = '') => {
+  const parts = place.split(',').map((s) => s.trim())
+  return (parts.length > 2 ? parts[parts.length - 2] : parts[0])
+    .replace(/-\d+$/, '')
+    .replace(/\s+(Rural\s+)?Municipality$/i, '')
+}
+
 
 /* ── Inline icon set ── */
 /* Depots ordered by longitude, so the band reads across Nepal west to east. */
@@ -216,7 +227,7 @@ export default function Contact() {
         kind: 'dealer',
         lat: d.lat,
         lng: d.lng,
-        title: d.name,
+        title: townOf(d.place) || d.province || 'BKT dealer',
         lines: [d.place, d.province && `${d.province} Province`],
         phone: d.phone,
         href: directionsTo(d),
@@ -257,9 +268,7 @@ export default function Contact() {
         .flatMap(([p, list]) =>
           list.map((d) => {
             const parts = d.place.split(',').map((s) => s.trim())
-            const town = (parts.length > 2 ? parts[parts.length - 2] : parts[0])
-              .replace(/-\d+$/, '')
-              .replace(/\s+(Rural\s+)?Municipality$/i, '')
+            const town = townOf(d.place)
             const district = parts.length > 1 ? parts[parts.length - 1] : ''
             return { ...d, town, region: [district, p !== 'Other' && `${p} Province`].filter(Boolean).join(', ') }
           }),
@@ -1124,7 +1133,7 @@ export default function Contact() {
                   <button
                     type="button"
                     onClick={() => showDealer(d.id)}
-                    aria-label={active ? `Show all dealers on the map` : `Show ${d.name} on the map`}
+                    aria-label={active ? `Show all dealers on the map` : `Show the ${d.town} dealer on the map`}
                     aria-pressed={active}
                     className="absolute inset-0 z-[1] cursor-pointer rounded-2xl focus-visible:outline focus-visible:outline-2 focus-visible:-outline-offset-2 focus-visible:outline-brand"
                   />
@@ -1132,7 +1141,6 @@ export default function Contact() {
                       white card and on the green one alike. */}
                   <MapPin size={26} className="dealer-pin absolute right-6 top-6 sm:right-7 sm:top-7" />
 
-                  <p className="dealer-soft relative mt-4 font-sans text-sm text-ink/70">{d.name}</p>
                   {d.phone && (
                     <a
                       href={`tel:${d.phone.replace(/[^\d+]/g, '')}`}

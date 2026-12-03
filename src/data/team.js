@@ -46,6 +46,6 @@ export const management = [
   { name: 'Nabin Parajuli', role: 'Business Head', photo: nabinImg },
   { name: 'Bibek Gupta', role: 'Sales Head — OTR Division', photo: bibekImg },
   { name: 'Keshabraj Pudasaini', role: 'Sales Head — Agri Division', photo: keshabrajImg },
-  { name: 'Sunny Passawn', role: 'Finance Head', photo: sunnyImg },
+  { name: 'Sunny Pasawn', role: 'Finance Head', photo: sunnyImg },
   { name: 'Munna Miya Dhuniya', role: 'Service Manager', photo: munnaImg },
 ]
